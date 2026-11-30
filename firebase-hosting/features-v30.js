@@ -101,7 +101,8 @@
     const originalHub=window.openPaymentsHubV21;
     window.openPaymentsHubV21=function(clientId,contractId,ref){
       const result=originalHub(clientId,contractId,ref);
-      // Remove botões de alterações após renderização e adiciona botão "Novas Alterações"
+      // Remove apenas botões de alterações (preserva v21Partial e outros botões legítimos)
+      // Usa delay maior para garantir que o callback do openModal já inseriu todos os botões
       setTimeout(()=>{
         removeAlterationButtons();
         const grid=document.querySelector('#modalContent .v21-choice-grid');
@@ -112,9 +113,15 @@
           btn.id='v30OpenAlterations';
           btn.innerHTML='<span class="ico">⚙</span><span><b>Novas Alterações</b><small>Encerrar, incorporar juros, ajustar valor e juros de atraso.</small></span>';
           btn.onclick=()=>openNewAlterationsTab(clientId,contractId);
-          grid.append(btn);
+          // Insere antes do último botão para manter ordem visual consistente
+          const payoff=document.getElementById('v21Payoff');
+          if(payoff&&payoff.nextSibling){
+            grid.insertBefore(btn,payoff.nextSibling);
+          }else{
+            grid.append(btn);
+          }
         }
-      },80);
+      },120);
       return result;
     };
     if(typeof openPaymentModal!=='undefined')openPaymentModal=window.openPaymentsHubV21;
