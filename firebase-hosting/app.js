@@ -29,14 +29,7 @@ const THEMES = {
     name:'Sunset',
     accent:'#c2410c', accent2:'#be123c',
     wallpaper:'radial-gradient(circle at 10% 0%, rgba(251,146,60,.22), transparent 33%),radial-gradient(circle at 94% 20%, rgba(244,63,94,.16), transparent 30%),linear-gradient(180deg,#fff8f1,#f7ecea)'
-  },
-  cereja:{name:'Cereja',accent:'#9f1239',accent2:'#e11d48',wallpaper:'radial-gradient(circle at 15% 5%, rgba(225,29,72,.18), transparent 34%),radial-gradient(circle at 85% 25%, rgba(159,18,57,.12), transparent 30%),linear-gradient(180deg,#fff5f7,#fce7ee)'},
-  lavanda:{name:'Lavanda',accent:'#7e22ce',accent2:'#a855f7',wallpaper:'radial-gradient(circle at 12% 8%, rgba(168,85,247,.18), transparent 32%),radial-gradient(circle at 88% 22%, rgba(126,34,206,.14), transparent 30%),linear-gradient(180deg,#faf5ff,#f3e8ff)'},
-  cobre:{name:'Cobre',accent:'#b45309',accent2:'#d97706',wallpaper:'radial-gradient(circle at 10% 10%, rgba(217,119,6,.20), transparent 33%),radial-gradient(circle at 90% 20%, rgba(180,83,9,.14), transparent 30%),linear-gradient(180deg,#fffbf0,#fef3c7)'},
-  turquesa:{name:'Turquesa',accent:'#0e7490',accent2:'#06b6d4',wallpaper:'radial-gradient(circle at 14% 6%, rgba(6,182,212,.18), transparent 34%),radial-gradient(circle at 86% 24%, rgba(14,116,144,.14), transparent 30%),linear-gradient(180deg,#f0fdfa,#cffafe)'},
-  vinho:{name:'Vinho',accent:'#881337',accent2:'#9f1239',dark:true,wallpaper:'radial-gradient(circle at top,#2d1220,#1a0a14)'},
-  petroleo:{name:'Petróleo',accent:'#2dd4bf',accent2:'#22d3ee',dark:true,wallpaper:'radial-gradient(circle at top,#0f2b2e,#071819)'},
-  neon:{name:'Neon',accent:'#a3e635',accent2:'#22d3ee',dark:true,wallpaper:'linear-gradient(145deg,#111827,#0a0f1a)'}
+  }
 };
 
 const state = loadState();
