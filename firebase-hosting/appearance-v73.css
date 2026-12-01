@@ -1,0 +1,78 @@
+/* CrediGestor v73 — aparência: galeria de temas, cores das fontes e ajustes de usabilidade. */
+
+/* Destaques acompanham o tema (antes ficavam sempre azuis). */
+html body #app .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 28%,#0b1120),color-mix(in srgb,var(--accent-2) 82%,#0b1120))}
+html[data-color-mode="dark"] body #app .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,#05070d),color-mix(in srgb,var(--accent-2) 42%,#0b1120))}
+html body .nav-btn.active{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+html body .soft-btn{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+html[data-color-mode="dark"] body .soft-btn{background:color-mix(in srgb,var(--accent) 18%,#1e293b);color:var(--accent)}
+
+/* Cores de fonte personalizadas (também vencem as cores fixas do modo escuro). */
+html[data-ap-text="custom"] body,
+html[data-ap-text="custom"] :is(#view,dialog) :is(.card,.list-item,.contract-card,.panel-card,.finder-person-v5,.sim-result,.v10-setting-card,.quick-card2),
+html[data-ap-text="custom"] :is(#view,dialog) :is(input,select,textarea){color:var(--text)}
+html[data-ap-muted="custom"] :is(#view,dialog) :is(.muted,small,.note,.rule-note,.kicker,.eyebrow,.v7-help):not(.hero *):not(button *):not(.status),
+html[data-ap-muted="custom"] .topbar .eyebrow,
+html[data-ap-muted="custom"] .bottom-nav .nav-btn:not(.active){color:var(--muted)}
+html[data-ap-heading="custom"] :is(#view,dialog) :is(h1,h2,h3,.title,.metric strong):not(.hero *),
+html[data-ap-heading="custom"] #appTitle{color:var(--ap-heading)}
+
+/* Barra superior e navegação mais legíveis no celular. */
+html body #app .topbar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(18px,5.6vw,24px)}
+html body #app .brand-copy .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){
+  /* Fora do Dashboard o botão Voltar ocupa o lugar da logomarca, para o nome caber inteiro. */
+  html body #app .topbar:has(#dashboardBack:not([hidden])) .credigestor-logo{display:none}
+  html body #app .topbar-actions{gap:2px}
+}
+@media (max-width:899px){
+  html:not([data-large-font="true"]) body #app .bottom-nav .nav-btn{padding:6px 1px}
+  html:not([data-large-font="true"]) body #app .bottom-nav .nav-btn small{overflow-wrap:normal;word-break:normal;white-space:nowrap;letter-spacing:-.045em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  html body #app .bottom-nav .nav-btn.active::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+  html body #app .bottom-nav .nav-btn{position:relative}
+}
+
+/* Índice rápido da página de configurações. */
+.ap-settings-index{position:sticky;top:-4px;z-index:5;display:flex;gap:8px;overflow-x:auto;margin:0 -16px 6px;padding:10px 16px;background:var(--surface-solid,#fff);border-bottom:1px solid var(--line);scrollbar-width:none}
+.ap-settings-index::-webkit-scrollbar{display:none}
+.ap-index-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface-solid,#fff);color:var(--text);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;min-height:38px}
+.ap-index-chip:active{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#view .section-title[id^="apSec"]{scroll-margin-top:64px}
+
+/* Galeria de temas. */
+.ap-help{display:block;margin:2px 0 8px}
+.ap-group-title{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--muted);margin:12px 0 8px}
+.ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.ap-theme{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid var(--line);border-radius:16px;background:var(--surface-solid,#fff);color:var(--text);text-align:left;min-height:44px;transition:border-color .15s,transform .15s}
+.ap-theme:active{transform:scale(.97)}
+.ap-theme.active{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ap-theme.active .ap-name::before{content:"✓ ";color:var(--accent)}
+.ap-swatch{display:flex;align-items:flex-end;height:58px;border-radius:11px;padding:7px;border:1px solid rgba(127,127,127,.25)}
+.ap-swatch-card{display:flex;align-items:center;gap:4px;width:100%;padding:5px 7px;border-radius:8px;font-weight:800;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.ap-swatch-card i{display:block;width:12px;height:12px;border-radius:50%;margin-left:auto}
+.ap-swatch-card i+i{margin-left:0}
+.ap-name{font-size:12px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+
+/* Cores das fontes. */
+.ap-fontcolors > small.muted{display:block;margin-bottom:6px}
+.ap-color-row{padding:12px 0;border-bottom:1px dashed var(--line)}
+.ap-color-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+.ap-contrast{font-size:11px;font-weight:800;white-space:nowrap}
+.ap-contrast.ok{color:var(--success)}
+.ap-contrast.bad{color:var(--danger)}
+.ap-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ap-chip{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 11px 6px 7px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface-solid,#fff);color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
+.ap-chip.active{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ap-dot{display:block;width:20px;height:20px;border-radius:50%;border:1px solid rgba(127,127,127,.45);flex:0 0 auto}
+.ap-fontcolors label.ap-chip{display:inline-flex;margin:0;font-size:12px;font-weight:700;color:var(--text)}
+.ap-custom{position:relative}
+.ap-custom input[type=color]{width:22px;height:22px;margin:0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.ap-custom input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.ap-custom input[type=color]::-webkit-color-swatch{border:1px solid rgba(127,127,127,.45);border-radius:50%}
+.ap-preview{margin-top:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface-solid,#fff)}
+.ap-preview-title{font-weight:850;font-size:16px;color:var(--ap-heading,var(--text))}
+.ap-preview-money{font-weight:850;font-size:20px;margin:2px 0;color:var(--ap-heading,var(--text))}
+.ap-preview-text{font-size:14px;color:var(--text)}
+.ap-preview-muted{font-size:12px;color:var(--muted);margin-top:2px}
+.ap-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.ap-actions small{flex:1 1 180px}
