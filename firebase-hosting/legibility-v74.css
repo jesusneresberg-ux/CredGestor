@@ -1,0 +1,28 @@
+/* CrediGestor v74 — temas escuros com mais destaque e leitura garantida. */
+html[data-color-mode="dark"]{--text:#f8fafc;--muted:#dbe3ee;--line:rgba(226,232,240,.26)}
+html[data-color-mode="dark"] body #app :is(.card,.list-item,.v10-setting-card){border-color:var(--line)}
+
+/* Caixas que ficavam claras (com texto claro por cima) no modo escuro. */
+html[data-color-mode="dark"] .loan-numbers>div,
+html[data-color-mode="dark"] .quick-card2,
+html[data-color-mode="dark"] .v10-palette{background:color-mix(in srgb,var(--surface-solid,#1e293b) 82%,#ffffff 6%);color:var(--text);border-color:var(--line)}
+html[data-color-mode="dark"] .v10-palette-name{color:var(--text)}
+
+/* Botões verdes (resumo/comprovante) e botões suaves com cor viva no escuro. */
+html[data-color-mode="dark"] body .v7-receipt,
+html[data-color-mode="dark"] body .v14-summary-btn{background:#14532d!important;color:#bbf7d0!important;border-color:#22c55e!important}
+html[data-color-mode="dark"] body .soft-btn{color:color-mix(in srgb,var(--accent) 65%,#ffffff)}
+html[data-color-mode="dark"] body :is(.primary-btn,.fab){color:#0b1120;font-weight:800}
+
+/* Valores e status ganham mais peso no escuro. */
+html[data-color-mode="dark"] body .status{font-weight:800}
+html[data-color-mode="dark"] body :is(.money,.metric strong){text-shadow:0 0 1px rgba(0,0,0,.35)}
+html[data-color-mode="dark"] body .bottom-nav .nav-btn.active{color:color-mix(in srgb,var(--accent) 75%,#ffffff)}
+
+.ap-auto-row{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px}
+
+/* Temas claros: botões e cartão principal um pouco mais profundos para o texto branco se destacar. */
+html:not([data-color-mode="dark"]) body .primary-btn,
+html:not([data-color-mode="dark"]) body .fab{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 82%,#000),color-mix(in srgb,var(--accent-2) 76%,#000))}
+html:not([data-color-mode="dark"]) body #app .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 28%,#0b1120),color-mix(in srgb,var(--accent-2) 66%,#0b1120))}
+html:not([data-color-mode="dark"]) body .bottom-nav .nav-btn.active{color:color-mix(in srgb,var(--accent) 82%,#000)}

@@ -24,6 +24,7 @@ jobs:
       - run: node tests/personal-login.cjs
       - run: node tests/app-icon.cjs
       - run: node tests/readability.cjs
+      - run: node tests/legibility.cjs
       - run: node tests/assistant-template.cjs
       - run: node tests/capitalization.cjs
       - run: node tests/capitalization-manual.cjs

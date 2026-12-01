@@ -2,7 +2,7 @@
 
 /* Destaques acompanham o tema (antes ficavam sempre azuis). */
 html body #app .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 28%,#0b1120),color-mix(in srgb,var(--accent-2) 82%,#0b1120))}
-html[data-color-mode="dark"] body #app .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,#05070d),color-mix(in srgb,var(--accent-2) 42%,#0b1120))}
+html[data-color-mode="dark"] body #app .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,#05070d),color-mix(in srgb,var(--accent-2) 32%,#0b1120))}
 html body .nav-btn.active{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 html body .soft-btn{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 html[data-color-mode="dark"] body .soft-btn{background:color-mix(in srgb,var(--accent) 18%,#1e293b);color:var(--accent)}
