@@ -55,8 +55,8 @@ const fixtures=['partial','payoff','ui'].map(id=>({id,name:'Cliente '+id,phone:'
       assert.equal(await page.evaluate(()=>activeContracts().some(a=>a.c.id==='payoff-loan')),false);
     });
     await check('Lançar juros de atraso pela tela e manter capital',async()=>{
-      await page.evaluate(()=>window.openPaymentsHubV21('ui','ui-loan','2026-10'));
-      await page.locator('#v29ManualLate').click();
+      await page.evaluate(()=>window.CrediGestorV30.openAlterations('ui','ui-loan','2026-10'));
+      await page.locator('#v30ManualLate').click();
       await page.locator('#v29LateAmount').fill('25');
       await page.locator('#v29LateRef').fill('2026-10');
       await page.locator('#v29LateReason').fill('Atraso combinado');
@@ -72,8 +72,8 @@ const fixtures=['partial','payoff','ui'].map(id=>({id,name:'Cliente '+id,phone:'
       assert.equal((await info('ui')).k.payments.length,0);
     });
     await check('Botão na central de pagamentos abre o extrato e registra pela tela',async()=>{
-      await page.evaluate(()=>window.openPaymentsHubV21('ui','ui-loan'));
-      await page.locator('#v28EarlyClose').click();
+      await page.evaluate(()=>window.CrediGestorV30.openAlterations('ui','ui-loan'));
+      await page.locator('#v30EarlyClose').click();
       assert.match(await page.locator('#ecStatement').innerText(),/12\.000,00/);
       await page.locator('#ecAmount').fill('3000');
       assert.match(await page.locator('#ecPreview').innerText(),/1\.000,00/);

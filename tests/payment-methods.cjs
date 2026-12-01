@@ -24,7 +24,7 @@ const fixtures=['parcel','partial','payoff','amort','early','other','switch','on
   async function check(name,fn){try{await fn();results.push({name,passed:true})}catch(e){results.push({name,passed:false,error:e.message})}finally{await page.evaluate(()=>document.getElementById('modal').close())}}
   const info=id=>page.evaluate(id=>{const cl=state.clients.find(c=>c.id===id),k=cl.contracts[0];return {k,balance:contractBalance(k),nov:chargeFor(cl,k,2026,10),oct:chargeFor(cl,k,2026,9)}},id);
 
-  async function open(id,button){await page.evaluate(id=>window.openPaymentsHubV21(id,id+'-loan','2026-11'),id);await page.locator(button).click()}
+  async function open(id,button){if(button==='#v28EarlyClose'){await page.evaluate(id=>window.CrediGestorV30.openAlterations(id,id+'-loan','2026-11'),id);button='#v30EarlyClose'}else await page.evaluate(id=>window.openPaymentsHubV21(id,id+'-loan','2026-11'),id);await page.locator(button).click()}
   async function penhora(prefix='v21',details='Chácara na zona rural — lote 15'){
     await page.locator('#'+prefix+'Method').selectOption('Penhora');
     assert.equal(await page.locator('#'+prefix+'PaymentDetails').isVisible(),true);

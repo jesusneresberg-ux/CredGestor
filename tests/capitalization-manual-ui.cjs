@@ -19,8 +19,8 @@ const clients=[{id:'a',name:'Cliente Atrasado',phone:'11999999999',level:'Bronze
   await page.addInitScript(clients=>{if(!localStorage.getItem('credigestor_single_owner_v25'))localStorage.setItem('credigestor_single_owner_v25',JSON.stringify({clients,settings:{appName:"CrediGestor",theme:"aurora",font:"Arial",notifyDays:[7,3,1,0]},goals:{monthlyReceipt:0,maxDelinquency:10}}));},clients);
   try{
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.testBooted);
-    await page.evaluate(()=>window.openPaymentsHubV21('a','a-loan'));
-    await page.locator('#capManual').click();
+    await page.evaluate(()=>window.CrediGestorV30.openAlterations('a','a-loan'));
+    await page.locator('#v30CapManual').click();
     assert.equal(await page.locator('[data-cap-ref]').count(),3);
     await page.locator('[data-cap-ref="2026-09"]').uncheck();
     assert.match(await page.locator('#capTotal').innerText(),/200,00/);
