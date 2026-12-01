@@ -171,6 +171,9 @@
   }
   window.CrediGestorOverdueV29.addManual=addManualLateInterest;
   window.CrediGestorOverdueV29.hubContext=getContext;
+  // v75: abre direto (fora da aba Pagamentos), definindo o contrato antes.
+  window.CrediGestorOverdueV29.openAdjustmentFor=(clientId,contractId,ref)=>{context={clientId,contractId,ref};openAdjustment();};
+  window.CrediGestorOverdueV29.openManualLateFor=(clientId,contractId,ref)=>{context={clientId,contractId,ref};openManualLateInterest();};
   function openManualLateInterest(){
     const pair=getContext();if(!pair)return;const {cl,k}=pair;
     openModal(`<h2>Inserir juros de atraso</h2><p class="muted">${esc(cl.name)} · ${esc(k.loanCode||k.title||'Contrato')}</p>

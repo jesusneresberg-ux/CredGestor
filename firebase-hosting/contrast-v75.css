@@ -1,0 +1,27 @@
+/* CrediGestor v75 — temas escuros: nenhuma caixa clara e cor de destaque do tema sempre em contraste. */
+html[data-color-mode="dark"]{
+  --v75-box:color-mix(in srgb,var(--accent) 14%,var(--surface-solid,#1e293b));
+  --v75-box-line:color-mix(in srgb,var(--accent) 45%,transparent);
+  --v75-hi:color-mix(in srgb,var(--accent) 62%,#ffffff);
+}
+/* Caixas que eram claras (#f8fafc/#fff) passam a seguir o tema, com borda na cor de destaque. */
+html[data-color-mode="dark"] body :is(.loan-numbers>div,.summary-strip2>div,.v21-summary>div:not(.v21-total),.quick-card2,.contract-card,.v10-palette,.sim-result,.panel-card){
+  background:var(--v75-box)!important;border:1px solid var(--v75-box-line)!important;color:var(--text)!important}
+html[data-color-mode="dark"] body .v21-summary>.v21-total{background:color-mix(in srgb,var(--accent) 26%,var(--surface-solid,#1e293b))!important;border:1px solid var(--v75-box-line)!important}
+/* Rótulos claros e valores na cor de destaque clareada. */
+html[data-color-mode="dark"] body :is(.loan-numbers span,.v21-summary small,.summary-strip2 .muted){color:var(--muted)!important}
+html[data-color-mode="dark"] body :is(.loan-numbers strong,.v21-summary strong,.summary-strip2 strong,.metric strong,.money){color:var(--v75-hi)!important}
+html[data-color-mode="dark"] body .card .muted+strong{color:var(--v75-hi)}
+/* Estilos embutidos com fundo branco/claro também seguem o tema. */
+html[data-color-mode="dark"] body #app [style*="background:#fff"]:not(.ap-swatch-card),
+html[data-color-mode="dark"] body #app [style*="background: #fff"]:not(.ap-swatch-card),
+html[data-color-mode="dark"] body #app [style*="background:white"],
+html[data-color-mode="dark"] body #app [style*="background:#f8fafc"],
+html[data-color-mode="dark"] body dialog [style*="background:#fff"]:not(.ap-swatch-card),
+html[data-color-mode="dark"] body dialog [style*="background:#f8fafc"]{background:var(--v75-box)!important;color:var(--text)!important}
+html[data-color-mode="dark"] body .rule-note{background:color-mix(in srgb,var(--accent) 10%,var(--surface-solid,#1e293b))!important;color:var(--muted)!important;border-color:var(--v75-box-line)!important}
+html[data-color-mode="dark"] body .tab{background:var(--v75-box);color:var(--text)}
+html[data-color-mode="dark"] body .tab.active{background:color-mix(in srgb,var(--accent) 40%,var(--surface-solid,#1e293b));color:#fff}
+/* Botão Alterações, ao lado de Pagamentos. */
+body .v30-alt-btn{background:color-mix(in srgb,var(--accent-2,var(--accent)) 16%,#ffffff)!important;color:color-mix(in srgb,var(--accent-2,var(--accent)) 70%,#000)!important;border:1px solid color-mix(in srgb,var(--accent-2,var(--accent)) 45%,transparent)!important;font-weight:800}
+html[data-color-mode="dark"] body .v30-alt-btn{background:color-mix(in srgb,var(--accent-2,var(--accent)) 28%,#111827)!important;color:color-mix(in srgb,var(--accent-2,var(--accent)) 55%,#ffffff)!important}

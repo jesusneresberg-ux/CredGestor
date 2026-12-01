@@ -78,12 +78,32 @@ function clearFixes(){
   document.querySelectorAll('[data-ap-fix]').forEach(el=>{el.style.removeProperty(el.dataset.apFix);if(el.dataset.apShadow){el.style.removeProperty('text-shadow');delete el.dataset.apShadow;}delete el.dataset.apFix;});
 }
 
+// v75: no tema escuro, caixa clara com texto claro passa a seguir o tema (fundo escuro com tom da cor de destaque).
+function fixLightBoxes(){
+  if(document.documentElement.dataset.colorMode!=='dark')return;
+  for(const el of document.body.querySelectorAll('#app *,dialog[open] *')){
+    if(el.dataset.v75Box||el.matches(SKIP)||el.closest('.ap-swatch,[data-ap-nofix],.v26-auth-card,#v26Account,.dominus-dialog'))continue;
+    const cs=getComputedStyle(el);
+    if(cs.backgroundImage&&cs.backgroundImage!=='none')continue;
+    const bg=parseColors(cs.backgroundColor)[0];if(!bg||bg[3]<.85||lum(bg)<.6)continue;
+    const fg=parseColors(cs.color)[0];if(!fg||lum(fg)<.45)continue;
+    const r=el.getBoundingClientRect();if(r.width<24||r.height<16)continue;
+    el.style.setProperty('background','var(--v75-box,color-mix(in srgb,var(--accent) 14%,#1e293b))','important');
+    el.style.setProperty('border-color','var(--v75-box-line,rgba(255,255,255,.25))','important');
+    el.dataset.v75Box='1';
+  }
+}
+function clearLightBoxes(){
+  document.querySelectorAll('[data-v75-box]').forEach(el=>{el.style.removeProperty('background');el.style.removeProperty('border-color');delete el.dataset.v75Box;});
+}
+
 let running=false;
 function pass(full){
   if(running)return 0;running=true;
   try{
-    if(full)clearFixes();
+    if(full){clearFixes();clearLightBoxes();}
     if(!enabled())return 0;
+    fixLightBoxes();
     const cache=new Map();let fixed=0;
     const all=document.body.querySelectorAll('*');
     for(const el of all){
