@@ -33,4 +33,23 @@ assert.equal(r.principalAfter,50000);assert.equal(context.contractBalance(k),500
 assert.equal(context.chargeFor(client,k,2026,10).remaining,0,'amortização não gera novo rateio');
 assert.equal(k.chargeAdjustments['2026-11'].amount,33,'histórico anterior preservado');
 assert.equal(k.payments[0].proportionalInterest,undefined);assert.equal(k.payments[0].monthlyInterest,true);
+k=fresh('2026-08-15');
+client.contracts=[k];
+k.movements.push(
+ {type:'increase',amount:500,date:'2026-11-15',interestFromNextDue:true},
+ {type:'increase',amount:250,date:'2026-12-14',interestFromNextDue:true}
+);
+k.payments.push({reference:'2026-10',amount:100,paidAt:'2026-10-15'});
+assert.equal(context.contractBalance(k),1750,'todo o capital liberado consta no saldo');
+assert.equal(context.chargeFor(client,k,2026,9).remaining,0,'parcela anterior quitada não reabre');
+assert.equal(context.chargeFor(client,k,2026,10).amount,100,'acréscimo no dia do vencimento só entra no seguinte');
+assert.equal(context.chargeFor(client,k,2026,11).amount,175,'somam-se os acréscimos anteriores ao vencimento');
+assert.equal(context.chargeFor(client,k,2027,0).amount,175,'o novo saldo vale nos meses seguintes');
+assert.equal(quote('2026-11-15').currentInterest,10000,'encerramento no vencimento usa juros da própria referência');
+k=fresh('2026-01-30',30);
+k.movements.push({type:'increase',amount:500,date:'2026-02-28',interestFromNextDue:true});
+assert.equal(context.chargeFor(client,k,2026,1).amount,100,'mês curto respeita o vencimento ajustado');
+assert.equal(context.chargeFor(client,k,2026,2).amount,150);
+k.movements.push({type:'increase',amount:100,date:'2026-04-01'});
+assert.equal(context.chargeFor(client,k,2026,1).amount,110,'acréscimos legados conservam o cálculo anterior');
 console.log('PASS: mês integral, AV, baixa, amortização, datas-base, fevereiro, virada do ano e histórico.');

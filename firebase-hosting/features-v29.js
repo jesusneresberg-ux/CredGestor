@@ -113,12 +113,12 @@
     <div class="field"><label>Observação</label><textarea id="v29Note" placeholder="Motivo ou referência da operação"></textarea></div>
     <div class="card"><div class="muted">Novo capital previsto</div><strong id="v29Balance">${brl(oldBalance)}</strong><div class="muted" id="v29Interest"></div></div>
     <div class="actions"><button type="button" class="primary-btn" id="v29Continue">Continuar</button><button type="button" class="soft-btn" id="v29Back">Voltar</button></div>
-    <div class="rule-note">Aumento libera novo capital. Diminuição abre a confirmação de amortização com forma de pagamento e comprovante. Nenhum valor é alterado antes da confirmação.</div>`,()=>{
+    <div class="rule-note">Aumento libera o capital na data da operação. Os juros mensais sobre o acréscimo começam no primeiro vencimento após essa data. Diminuição abre a confirmação de amortização com forma de pagamento e comprovante. Nenhum valor é alterado antes da confirmação.</div>`,()=>{
       const amount=document.getElementById('v29Amount'),kind=document.getElementById('v29Kind');
       const refresh=()=>{
         const a=Number(amount.value)||0,newValue=oldBalance+(kind.value==='increase'?a:-a);
         document.getElementById('v29Balance').textContent=brl(Math.max(0,newValue));
-        document.getElementById('v29Interest').textContent=k.billingType==='interest'?`Juros mensais sobre o saldo: ${brl(Math.max(0,newValue)*rate/100)}`:'Parcela fixa: '+brl(monthlyDue(k));
+        document.getElementById('v29Interest').textContent=k.billingType==='interest'?`Juros mensais sobre o novo saldo: ${brl(Math.max(0,newValue)*rate/100)}`:'Parcela fixa: '+brl(monthlyDue(k));
       };
       kind.onchange=refresh;amount.oninput=refresh;refresh();
       document.getElementById('v29Back').onclick=()=>window.openPaymentsHubV21(cl.id,k.id,context?.ref);
@@ -143,7 +143,7 @@
         const previous=JSON.parse(JSON.stringify(k));
         try{
           const amountValue=Math.round(a*100)/100,before=contractBalance(k);
-          const movement={id:uid('mv'),type:'increase',amount:amountValue,date,note:note||'Acréscimo de capital / novo valor liberado',
+          const movement={id:uid('mv'),type:'increase',interestFromNextDue:true,amount:amountValue,date,note:note||'Acréscimo de capital / novo valor liberado',
             balanceBefore:before,balanceAfter:Math.round((before+amountValue)*100)/100,createdAt:new Date().toISOString()};
           k.movements=k.movements||[];k.movements.push(movement);
           k.lastBalanceUpdate=date;k.updatedAt=new Date().toISOString();

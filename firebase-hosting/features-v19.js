@@ -123,7 +123,7 @@
         if(amount<=0){alert('Informe um valor maior que zero.');return}
         if(type==='amortization'&&amount>balanceBefore){alert(`A amortização não pode ser maior que o saldo atual de ${brl(balanceBefore)}.`);return}
         const newBalance=type==='increase'?balanceBefore+amount:Math.max(0,balanceBefore-amount);
-        const movement={id:uid('mv'),type,amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),balanceBefore,balanceAfter:newBalance,createdAt:new Date().toISOString()};
+        const movement={id:uid('mv'),type,interestFromNextDue:type==='increase',amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),balanceBefore,balanceAfter:newBalance,createdAt:new Date().toISOString()};
         k.movements=k.movements||[];k.movements.push(movement);k.currentPrincipal=newBalance;k.lastBalanceUpdate=movement.date;
         saveState();closeModal();render();
         if(type==='amortization')sendWhatsAppV19(cl,amortizationReceiptTextV19(cl,k,movement),'Amortização registrada.');

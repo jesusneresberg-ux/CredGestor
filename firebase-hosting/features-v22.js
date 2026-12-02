@@ -117,7 +117,7 @@
     const due=dueDate22(k,x,ref),base=principal22(k,x),rate=monthlyRate22(k,x);
     const scheduled=Number(x?.amount??k.installmentAmount??k.summaryTotal??(base*rate))||0;
     const updated=Math.max(0,Number(x?.remaining??scheduled)||0);
-    const interest=typeof monthlyDue==='function'?monthlyDue(k):scheduled;
+    const interest=Number(x?.baseAmount??scheduled)||0;
     return {due,base,rate,scheduled,updated,overdue:dateKey22(asOf)>dateKey22(due),interest,days:0,segments:[]};
   }
 

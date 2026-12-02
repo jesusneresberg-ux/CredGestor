@@ -88,15 +88,22 @@ function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; 
 function isPaidContract(c){
   return !!c&&([c.status,c.loanStatus].some(status=>['paid','quitado','settled','paid_off'].includes(String(status||'').toLowerCase()))||!!c.paidOffAt);
 }
-function contractBalance(c){
+function contractBalance(c, billingDue){
   if(isPaidContract(c))return 0;
-  return Math.max(0,(Number(c.initialPrincipal)||0)+(c.movements||[]).reduce((t,m)=>t+(m.type==='increase'?Number(m.amount):-Number(m.amount)),0));
+  const dueISO=billingDue?ymd(billingDue):null;
+  const balance=(c.movements||[]).reduce((total,movement)=>{
+    const amount=Number(movement.amount)||0;
+    if(movement.type!=='increase')return total-amount;
+    // Novos acréscimos entram nos juros somente após a data da liberação.
+    if(dueISO&&movement.interestFromNextDue&&movement.date&&movement.date>=dueISO)return total;
+    return total+amount;
+  },Number(c.initialPrincipal)||0);
+  return Math.max(0,balance);
 }
-function monthlyDue(c){
+function monthlyDue(c, due){
   if(isPaidContract(c)||c.billingType==='amortization')return 0;
-  const bal=contractBalance(c);
-  if(c.billingType==='fixed') return Number(c.fixedAmount)||0;
-  return bal*(Number(c.interestRate)||0)/100;
+  if(c.billingType==='fixed')return Number(c.fixedAmount)||0;
+  return contractBalance(c,due)*(Number(c.interestRate)||0)/100;
 }
 function clientBalance(cl){ return (cl.contracts||[]).filter(c=>c.active!==false&&!isPaidContract(c)).reduce((t,c)=>t+contractBalance(c),0); }
 function clientMonthlyDue(cl){ return (cl.contracts||[]).filter(c=>c.active!==false&&!isPaidContract(c)).reduce((t,c)=>t+monthlyDue(c),0); }
@@ -133,7 +140,7 @@ function chargeFor(cl,c,year,monthIndex){
     if(targetMonth<firstMonth){beforeFirst=true;due=new Date(firstDue);}
     else if(targetMonth===firstMonth){due=new Date(firstDue);}
   }
-  const amount=beforeFirst&&!payment?0:monthlyDue(c);
+  const amount=beforeFirst&&!payment?0:monthlyDue(c,due);
   const now=new Date(); now.setHours(0,0,0,0);
   const d0=new Date(due); d0.setHours(0,0,0,0);
   const paid=paymentTotalForMonth(c,ref),remaining=Math.max(0,Math.round((amount-paid)*100))/100;
@@ -542,7 +549,8 @@ function openMovementModal(clientId, contractId){
   `,()=>{
     document.getElementById('saveMovementBtn').onclick=()=>{
       const amount=Number(document.getElementById('mAmount').value)||0;if(amount<=0){alert('Informe um valor maior que zero.');return}
-      k.movements.push({id:uid('mv'),type:document.getElementById('mType').value,amount,date:document.getElementById('mDate').value,note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
+      const type=document.getElementById('mType').value;
+      k.movements.push({id:uid('mv'),type,interestFromNextDue:type==='increase',amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
       saveState();closeModal();openClientDetail(clientId);
     };
   });

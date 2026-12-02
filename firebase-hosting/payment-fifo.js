@@ -13,8 +13,8 @@
   function planContract(cl,k){
     if(k.active===false||isPaidContract(k)||k.closed||k.billingType==='amortization')return [];
     if(Object.keys(k.dueDateOverrides||{}).length||Object.keys(k.capitalizedCharges||{}).length)return [];
-    const first=firstPaymentDate(k),due=cents(monthlyDue(k));
-    if(!first||due<=0)return [];
+    const first=firstPaymentDate(k);
+    if(!first||cents(monthlyDue(k))<=0)return [];
     const idxOf=ref=>{const [y,m]=ref.split('-').map(Number);return y*12+m-1;},firstIdx=first.getFullYear()*12+first.getMonth();
     const valid=p=>/^\d{4}-\d{2}$/.test(String(p.reference||''));
     const filled=new Map();
@@ -27,7 +27,7 @@
       // Só move para trás: o mês atrasado mais antigo (vencido antes do pagamento e ainda sem baixa completa).
       for(let i=firstIdx;i<from;i++){
         const dueDate=i===firstIdx?first:dueDateFor(Math.floor(i/12),i%12,k.baseDueDay);
-        if(ymd(dueDate)<paid&&(filled.get(i)||0)<due){
+        if(ymd(dueDate)<paid&&(filled.get(i)||0)<cents(monthlyDue(k,dueDate))){
           filled.set(from,(filled.get(from)||0)-value);filled.set(i,(filled.get(i)||0)+value);
           changes.push({p,from:p.reference,to:refOf(i)});break;
         }
