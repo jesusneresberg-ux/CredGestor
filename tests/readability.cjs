@@ -18,17 +18,15 @@ const server=http.createServer((req,res)=>{
  for(const width of [320,360,390,768,1280]){
   await page.setViewportSize({width,height:800});
   for(const scale of [1,1.5]){
-   await page.evaluate(scale=>{
+   const layout=await page.evaluate(scale=>{
     document.documentElement.style.setProperty('--app-font-scale',scale);
     const host=document.getElementById('view');
     host.innerHTML=chargeItemHtml({cl:{id:'test',name:'Cliente de teste'},c:{id:'loan'},due:new Date(2026,10,18),ref:'2026-11',status:'open',amount:1234567.89,remaining:1234567.89});
     host.querySelector('.inline-actions').innerHTML='<button class="small-btn">💳 Pagamentos</button><button class="small-btn">📤 Resumo</button><button class="small-btn">Agenda</button><button class="small-btn">WhatsApp + PIX</button><button class="small-btn">🤖 Assistente WhatsApp</button>';
-   },scale);
-   const layout=await page.evaluate(()=>{
-    const money=document.querySelector('#view .money'),actions=document.querySelector('#view .inline-actions');
+    const money=host.querySelector('.money'),actions=host.querySelector('.inline-actions');
     const range=document.createRange();range.selectNodeContents(money);
     return {lines:range.getClientRects().length,money:money.getBoundingClientRect().toJSON(),actions:actions.getBoundingClientRect().toJSON(),overflow:document.documentElement.scrollWidth>innerWidth};
-   });
+   },scale);
    assert.equal(layout.lines,1,JSON.stringify({width,scale,layout}));
    assert.ok(layout.money.right<=width,JSON.stringify(layout));
    assert.ok(!layout.overflow,JSON.stringify(layout));
