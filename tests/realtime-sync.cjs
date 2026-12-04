@@ -19,15 +19,21 @@ function fakeFirestore(){
   const db={collection:colRef,batch(){const ops=[];return{set:(r,d)=>ops.push([r.path,d]),commit:async()=>{for(const [p,d] of ops)docs.set(p,resolve(d));notify(ops.map(o=>o[0]))}}}};
   return {db,docs};
 }
-function device(name,shared,clients){
-  const storage=new Map();
+function device(name,shared,clients,storage=new Map()){
   const c={console,JSON,Math,Date,Map,Set,Promise,Object,Array,String,Number,setTimeout,clearTimeout,
+    crypto:require('node:crypto').webcrypto,DB_KEY:'wallet',CLOUD_HISTORY_OUTBOX:'__pendingCloudHistory',
     navigator:{onLine:true},addEventListener(){},confirm:()=>true,
     localStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v))},
     indexedDB:{open(){const r={result:{createObjectStore(){},transaction(){const tx={objectStore:()=>({put(){}})};setTimeout(()=>tx.oncomplete());return tx},close(){}}};setTimeout(()=>r.onsuccess());return r}},
     document:{body:{appendChild(){}},createElement:()=>({style:{}}),getElementById:id=>c.modalButtons[id]},
     state:{clients,settings:{theme:'dark'},goals:{}},renders:0,saves:0,modalButtons:{},choice:null};
-  c.window=c;c.saveState=()=>{c.saves++;storage.set('wallet',JSON.stringify(c.state));};
+  c.window=c;c.storage=storage;c.saveState=()=>{
+    c.saves++;
+    const data={...c.state};
+    c.CrediGestorRealtimeSync?.prepareLocalSave(data);
+    storage.set('wallet',JSON.stringify(data));
+  };
+  if(!storage.has('wallet'))c.saveState();
   c.render=()=>c.renders++;c.applySettings=()=>{};c.closeModal=()=>{};
   c.openModal=(html,bind)=>{c.modalButtons={rtUseCloud:{},rtUseLocal:{}};bind();c.modalButtons[c.choice==='local'?'rtUseLocal':'rtUseCloud'].onclick();};
   c.firebase={auth:()=>({currentUser:{uid:'owner'}}),firestore:Object.assign(()=>shared.db,{FieldValue:{serverTimestamp:()=>'__ts__'}})};
@@ -57,6 +63,20 @@ function device(name,shared,clients){
   // Aparelho D escolhe enviar os seus dados: substitui a nuvem e os outros recebem.
   const D=device('D',shared,[{id:'d1',name:'Diego',contracts:[]}]);D.choice='local';D.boot();await tick(900);
   assert.deepEqual([...A.state.clients].map(c=>c.name),['Diego']);assert.deepEqual([...B.state.clients].map(c=>c.name),['Diego']);
+  const entries=()=>[...shared.docs].filter(([path])=>path.includes('/history/')).map(([,entry])=>entry);
+  assert.ok(entries().some(e=>e.change==='delete'&&e.clientId==='c2'&&JSON.parse(e.json).name==='Bruno'));
+  const F=device('F',shared,[]);F.boot();await tick(80);
+  F.state.clients[0].name='Diego alterado';F.saveState();
+  F.state.clients[0].name='Diego final';F.saveState();
+  const saved=JSON.parse(F.storage.get('wallet'));
+  const queued=saved.__pendingCloudHistory;
+  assert.equal(queued.filter(e=>e.clientId==='d1').length,4);
+  const {__pendingCloudHistory,...wallet}=saved;
+  const reopened=device('F reopened',shared,wallet.clients,F.storage);reopened.state=wallet;
+  reopened.boot();await tick(500);
+  assert.ok(entries().some(e=>e.version==='after'&&e.clientId==='d1'&&JSON.parse(e.json).name==='Diego alterado'));
+  assert.ok(entries().some(e=>e.version==='after'&&e.clientId==='d1'&&JSON.parse(e.json).name==='Diego final'));
+  assert.equal(JSON.parse(F.storage.get('wallet')).__pendingCloudHistory,undefined);
   console.log('PASS: dados iguais e simultâneos entre aparelhos (lançamentos, clientes, exclusões, configurações e primeira conexão).');
   process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

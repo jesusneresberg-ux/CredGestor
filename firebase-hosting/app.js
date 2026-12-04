@@ -53,11 +53,15 @@ function defaultState(){
     goals:{ monthlyReceipt:0, maxDelinquency:10 }
   };
 }
+const CLOUD_HISTORY_OUTBOX = "__pendingCloudHistory";
 function loadState(){
   if(window.CREDIGESTOR_MULTITENANT)return defaultState();
   try{
     const raw=localStorage.getItem(DB_KEY);
-    return raw ? {...defaultState(),...JSON.parse(raw)} : defaultState();
+    if(!raw)return defaultState();
+    const data=JSON.parse(raw);
+    delete data[CLOUD_HISTORY_OUTBOX];
+    return {...defaultState(),...data};
   }catch(e){ return defaultState(); }
 }
 function saveState(){
@@ -68,7 +72,12 @@ function saveState(){
       window.CrediGestorCloud.save(state);applySettings();return true;
     }catch(error){window.CrediGestorCloud?.rollback();alert(error.message);throw error;}
   }
-  try{localStorage.setItem(DB_KEY, JSON.stringify(state));}catch(error){alert('Não foi possível salvar neste aparelho. Exporte um backup antes de fechar.');throw error;}
+  try{
+    const data={...state};
+    delete data[CLOUD_HISTORY_OUTBOX];
+    window.CrediGestorRealtimeSync?.prepareLocalSave(data);
+    localStorage.setItem(DB_KEY, JSON.stringify(data));
+  }catch(error){alert('Não foi possível salvar neste aparelho. Exporte um backup antes de fechar.');throw error;}
   applySettings();
   return true;
 }

@@ -1,6 +1,7 @@
 // Preserves the deployed Firestore rules and adds the owner's real-time wallet sync paths.
 const {GoogleAuth}=require('google-auth-library');
-const MARKER='// CrediGestor personal wallets v2';
+const MARKER='// CrediGestor personal wallet history v1';
+const WALLET_MARKER='// CrediGestor personal wallets v2';
 const OLD_MARKER='// CrediGestor personal wallets v1';
 const fs=require('node:fs'),os=require('node:os'),pathModule=require('node:path'),{execFileSync}=require('node:child_process');
 (async()=>{
@@ -15,7 +16,9 @@ const fs=require('node:fs'),os=require('node:os'),pathModule=require('node:path'
  let content=files[0].content;
  if(!content.includes(MARKER)){
    const block=fs.readFileSync('scripts/personal-wallet.rules.fragment','utf8');
-   if(content.includes(OLD_MARKER)){
+   if(content.includes(WALLET_MARKER)){
+     content=content.replace(WALLET_MARKER,block.slice(0,block.indexOf(WALLET_MARKER))+WALLET_MARKER);
+   }else if(content.includes(OLD_MARKER)){
      // Substitui o bloco v1 (só dono) pelo v2 (qualquer conta autenticada).
      content=content.replace(/\n\s*\/\/ CrediGestor personal wallets v1[\s\S]*?match \/clients\/\{clientId\}\s*\{[^}]*\}\s*\}\s*/,`\n${block}`);
    }else{

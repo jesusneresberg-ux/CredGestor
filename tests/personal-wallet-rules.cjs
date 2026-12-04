@@ -1,6 +1,6 @@
 // Qualquer conta autenticada lê e grava a própria carteira; acesso cruzado é negado.
 const {initializeTestEnvironment,assertFails,assertSucceeds}=require('@firebase/rules-unit-testing');
-const {doc,setDoc,getDoc,getDocs,collection}=require('firebase/firestore');
+const {doc,setDoc,getDoc,getDocs,collection,deleteDoc}=require('firebase/firestore');
 (async()=>{
  const rules=require('node:fs').readFileSync(process.env.CREDIGESTOR_RULES_PATH,'utf8');
  const env=await initializeTestEnvironment({projectId:'demo-credigestor',firestore:{host:'127.0.0.1',port:8188,rules}});
@@ -26,6 +26,17 @@ const {doc,setDoc,getDoc,getDocs,collection}=require('firebase/firestore');
   await assertFails(setDoc(doc(other,`personalWallets/${OWNER}/clients/c2`),{json:'{}'}));
   await assertFails(getDoc(doc(owner,`personalWallets/${OTHER}`)));
   await assertFails(setDoc(doc(owner,`personalWallets/${OTHER}/clients/c3`),{json:'{}'}));
+
+  const eventPath=`personalWallets/${OWNER}/history/event1`;
+  const event={scope:'client',version:'before',json:'{}'};
+  await assertSucceeds(setDoc(doc(owner,eventPath),event));
+  await assertSucceeds(setDoc(doc(owner,eventPath),event)); // reenvio após interrupção
+  await assertSucceeds(getDoc(doc(owner,eventPath)));
+  await assertFails(setDoc(doc(owner,eventPath),{...event,json:'{"changed":true}'}));
+  await assertFails(deleteDoc(doc(owner,eventPath)));
+  await assertFails(getDoc(doc(other,eventPath)));
+  await assertFails(setDoc(doc(other,`personalWallets/${OWNER}/history/event2`),event));
+  await assertFails(getDoc(doc(anonymous,eventPath)));
 
   // Anônimo não acessa nada
   await assertFails(getDoc(doc(anonymous,`personalWallets/${OWNER}`)));

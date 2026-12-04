@@ -32,6 +32,62 @@
 
   function archive(value,key){return new Promise(resolve=>{try{const r=indexedDB.open('credigestor-individual-recovery',1);r.onupgradeneeded=()=>r.result.createObjectStore('snapshots');r.onerror=()=>resolve(false);r.onsuccess=()=>{const d=r.result,tx=d.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(value,key);tx.oncomplete=()=>{d.close();resolve(true)};tx.onerror=()=>{d.close();resolve(false)};};}catch(_){resolve(false)}});}
 
+  const historyRef=root.collection('history');
+  function savedWallet(){return JSON.parse(localStorage.getItem(DB_KEY)||'{}');}
+  function prepareLocalSave(data){
+    const saved=savedWallet();
+    const pending=saved[CLOUD_HISTORY_OUTBOX]||[];
+    delete saved[CLOUD_HISTORY_OUTBOX];
+    if(!applying){
+      const previous=new Map((saved.clients||[]).map(client=>[client.id,JSON.stringify(client)]));
+      const current=new Map((data.clients||[]).map(client=>[client.id,JSON.stringify(client)]));
+      const walletHeader=wallet=>{
+        const {clients=[],...fields}=wallet;
+        return JSON.stringify({...fields,clientOrder:clients.map(client=>client.id)});
+      };
+      const operation=crypto.randomUUID(),recordedAt=new Date().toISOString();
+      function append(scope,clientId,before,after){
+        if(before===after)return;
+        const change=before==null?'create':after==null?'delete':'update';
+        for(const [version,json] of [['before',before],['after',after]]){
+          if(json==null)continue;
+          // Keep each document below the Firestore size limit, even with non-ASCII text.
+          const parts=[];
+          for(let offset=0;offset<json.length;){
+            let end=Math.min(offset+120000,json.length);
+            if(end<json.length&&/[\uDC00-\uDFFF]/.test(json[end]))end--;
+            parts.push(json.slice(offset,end));
+            offset=end;
+          }
+          parts.forEach((chunk,part)=>pending.push({
+            id:operation+'_'+pending.length,operation,recordedAt,scope,clientId,
+            change,version,part,parts:parts.length,json:chunk
+          }));
+        }
+      }
+      for(const id of new Set([...previous.keys(),...current.keys()])){
+        append('client',id,previous.get(id),current.get(id));
+      }
+      append('wallet',null,walletHeader(saved),walletHeader(data));
+    }
+    if(pending.length)data[CLOUD_HISTORY_OUTBOX]=pending;
+  }
+
+  async function pushHistory(){
+    let pending=savedWallet()[CLOUD_HISTORY_OUTBOX]||[];
+    while(pending.length){
+      const entries=pending.slice(0,12),batch=db.batch();
+      for(const {id,...entry} of entries)batch.set(historyRef.doc(id),entry);
+      await batch.commit();
+      const sent=new Set(entries.map(entry=>entry.id));
+      const saved=savedWallet();
+      pending=(saved[CLOUD_HISTORY_OUTBOX]||[]).filter(entry=>!sent.has(entry.id));
+      if(pending.length)saved[CLOUD_HISTORY_OUTBOX]=pending;
+      else delete saved[CLOUD_HISTORY_OUTBOX];
+      localStorage.setItem(DB_KEY,JSON.stringify(saved));
+    }
+  }
+
   function persistLocal(){applying=true;try{saveState();}finally{applying=false;}}
   function scheduleRender(){clearTimeout(renderTimer);renderTimer=setTimeout(()=>{try{if(typeof applySettings==='function')applySettings();if(typeof render==='function')render();}catch(e){console.warn(e)}},250);}
 
@@ -46,8 +102,9 @@
     for(const id of Object.keys(meta.clients))if(!ids.has(id))writes.push({ref:clientsRef.doc(id),data:{json:'',hash:'',deleted:true,device:deviceId,updatedAt:stamp},id,h:null});
     const top=topOf(),topHash=hash(top),order=(state.clients||[]).map(c=>c.id),orderHash=hash(order.join(','));
     const topChanged=full||meta.top!==topHash||meta.order!==orderHash;
-    if(!writes.length&&!topChanged)return;
+    if(!writes.length&&!topChanged&&!(savedWallet()[CLOUD_HISTORY_OUTBOX]||[]).length)return;
     status('Sincronizando…');
+    await pushHistory();
     for(let i=0;i<writes.length||(i===0&&topChanged);i+=400){
       const batch=db.batch(),slice=writes.slice(i,i+400);
       for(const w of slice)batch.set(w.ref,w.data);
@@ -59,9 +116,19 @@
     }
     status('Sincronizado','#166534');
   }
+  function flush(){
+    if(!ready)return;
+    pushing=(pushing||Promise.resolve()).then(()=>push()).catch(e=>{
+      console.warn('Sincronização',e);
+      status(navigator.onLine?'Falha ao sincronizar — tentando de novo':'Sem internet — salvo no aparelho','#92400e');
+      setTimeout(()=>schedulePush(),15000);
+    });
+    return pushing;
+  }
   function schedulePush(delay=700){
-    if(!ready)return;clearTimeout(pushTimer);
-    pushTimer=setTimeout(()=>{pushing=(pushing||Promise.resolve()).then(()=>push()).catch(e=>{console.warn('Sincronização',e);status(navigator.onLine?'Falha ao sincronizar — tentando de novo':'Sem internet — salvo no aparelho','#92400e');setTimeout(()=>schedulePush(),15000);});},delay);
+    if(!ready)return;
+    clearTimeout(pushTimer);
+    pushTimer=setTimeout(flush,delay);
   }
   const baseSave=window.saveState;
   window.saveState=function(){const result=baseSave.apply(this,arguments);if(!applying)schedulePush();return result;};
@@ -95,7 +162,8 @@
       let changed=false;
       for(const ch of snap.docChanges()){if(ch.type==='removed')continue;if(applyClient(ch.doc.id,ch.doc.data()))changed=true;}
       if(changed){writeMeta();persistLocal();scheduleRender();}
-      status(navigator.onLine?'Sincronizado':'Sem internet — salvo no aparelho',navigator.onLine?'#166534':'#92400e');
+      const pending=(savedWallet()[CLOUD_HISTORY_OUTBOX]||[]).length;
+      status(!navigator.onLine?'Sem internet — salvo no aparelho':pending?'Histórico pendente':'Sincronizado',pending?'#92400e':navigator.onLine?'#166534':'#92400e');
       schedulePush(300); // envia edições locais que estavam pendentes
     },e=>{console.warn(e);status('Sincronização indisponível','#991b1b');}));
     unsubs.push(root.onSnapshot(doc=>{
@@ -140,9 +208,9 @@
       }
       meta.initialized=true;writeMeta();
     }
-    ready=true;listen();
+    ready=true;listen();schedulePush(0);
   }
-  window.CrediGestorRealtimeSync=Object.freeze({pushNow:()=>push(),status:()=>pill.textContent,deviceId});
+  window.CrediGestorRealtimeSync=Object.freeze({pushNow:flush,prepareLocalSave,status:()=>pill.textContent,deviceId});
   let starting=null;
   function begin(){if(ready||starting)return;starting=start().catch(e=>{console.warn('Sincronização em tempo real',e);status(e.code==='permission-denied'?'Sincronização sem permissão':navigator.onLine?'Sincronização indisponível':'Sem internet — salvo no aparelho','#991b1b');}).finally(()=>{starting=null;});}
   begin();
