@@ -229,7 +229,6 @@ function renderDashboard(){
   const toReceive=monthCharges.filter(x=>x.status!=='paid').reduce((t,x)=>t+x.remaining,0);
   const received=monthCharges.reduce((t,x)=>t+x.paid,0);
   const late=monthCharges.filter(x=>x.status==='late').reduce((t,x)=>t+x.remaining,0);
-  const dueSoon=allChargesAround().filter(x=>x.status!=='paid' && x.due>=new Date(Date.now()-86400000)).slice(0,5);
   const goal=Number(state.goals.monthlyReceipt)||0;
   const goalPct=goal?Math.min(100,(received/goal)*100):0;
   document.getElementById('view').innerHTML=`
@@ -254,12 +253,7 @@ function renderDashboard(){
       <div class="row space"><div><div class="title">${goal?brl(goal):'Sem meta definida'}</div><div class="muted">${goal?`${goalPct.toFixed(0)}% atingido`:'Defina uma meta de recebimento'}</div></div><div class="badge">${brl(received)}</div></div>
       <div class="progress" style="margin-top:12px"><i style="width:${goalPct}%"></i></div>
     </div>
-    <div class="section-title"><h2>Próximas cobranças</h2><button class="small-btn" id="goChargesBtn">Ver todas</button></div>
-    <div class="list">
-      ${dueSoon.length?dueSoon.map(chargeItemHtml).join(''):`<div class="empty card">Nenhuma cobrança próxima.</div>`}
-    </div>
   `;
-  document.getElementById('goChargesBtn').onclick=()=>{currentView='charges';syncNav();render()};
   document.getElementById('editGoalBtn').onclick=openGoalModal;
   bindChargeButtons();
 }

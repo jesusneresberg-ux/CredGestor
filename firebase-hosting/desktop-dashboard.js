@@ -20,7 +20,6 @@
     const received=monthCharges.reduce((t,x)=>t+x.paid,0);
     const late=monthCharges.filter(x=>x.status==='late').reduce((t,x)=>t+x.remaining,0);
     const lateCount=monthCharges.filter(x=>x.status==='late').length;
-    const dueSoon=allChargesAround().filter(x=>x.status!=='paid'&&x.due>=new Date(Date.now()-86400000)).slice(0,5);
     const goal=Number(state.goals.monthlyReceipt)||0;
     const goalPct=goal?Math.min(100,(received/goal)*100):0;
     const guarantees=state.clients.reduce((t,c)=>t+(c.guarantees||[]).length,0);
@@ -62,13 +61,7 @@
         <div style="text-align:right"><strong class="money" style="font-size:24px">${brl(received)}</strong><div class="muted">recebido</div></div>
       </div>
 
-      <div class="desktop-section-header">
-        <div><h2>Próximas cobranças</h2><small>Vencimentos próximos</small></div>
-        <div class="actions"><button class="small-btn" id="goChargesBtn">Ver todas</button></div>
-      </div>
-      <div class="list">${dueSoon.length?dueSoon.map(chargeItemHtml).join(''):'<div class="empty card">Nenhuma cobrança próxima.</div>'}</div>
     `;
-    document.getElementById('goChargesBtn').onclick=()=>{currentView='charges';syncNav();render();};
     document.getElementById('editGoalBtn').onclick=openGoalModal;
     bindChargeButtons();
   };

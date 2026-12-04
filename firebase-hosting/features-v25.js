@@ -40,11 +40,11 @@
   function syncContractV25(k){
     if(!k)return;
     const principal=balanceV25(k);
-    k.currentPrincipal=principal;
-    k.currentInterest=currentInterestV25(k);
-    k.currentCharge=currentChargeV25(k);
-    k.currentTotal=principal+k.currentInterest;
-    k.balanceCalculatedAt=new Date().toISOString();
+    const interest=currentInterestV25(k);
+    const charge=currentChargeV25(k);
+    const total=principal+interest;
+    if(k.currentPrincipal===principal&&k.currentInterest===interest&&k.currentCharge===charge&&k.currentTotal===total)return;
+    Object.assign(k,{currentPrincipal:principal,currentInterest:interest,currentCharge:charge,currentTotal:total,balanceCalculatedAt:new Date().toISOString()});
   }
   function syncAllV25(){
     (state?.clients||[]).forEach(cl=>(cl?.contracts||[]).forEach(syncContractV25));

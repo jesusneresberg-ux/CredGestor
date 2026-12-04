@@ -275,7 +275,25 @@
     openModal(`<h2>Quitar Capital + Juros</h2><div class="card"><div class="muted">Confira os valores antes de confirmar.</div><div class="v21-summary"><div><small>Capital restante</small><strong>${brl(q.principal)}</strong></div><div><small>Juros</small><strong>${brl(q.interest)}</strong></div><div class="v21-total"><small>Total a pagar</small><strong>${brl(q.total)}</strong></div><div class="v21-total"><small>Saldo após a quitação</small><strong class="v21-zero">${brl(0)}</strong></div></div></div>${basePaymentFieldsV21()}<div class="actions"><button type="button" class="primary-btn" id="v21ConfirmPayoff">Quitar e dar baixa</button><button type="button" class="soft-btn" id="v21Back">Voltar</button></div><div class="rule-note">A confirmação encerra o contrato, zera o capital e impede novas cobranças e notificações deste empréstimo.</div>`,()=>{
       document.getElementById('v21Back').onclick=()=>openPaymentsHubV21(clientId,contractId,ref);
       PaymentMethods.bind('v21');
-      document.getElementById('v21ConfirmPayoff').onclick=async()=>{try{if(q.total<=0){alert('Este contrato já está sem saldo.');return}if(!confirm(`Confirmar pagamento total de ${brl(q.total)}?`))return;const p=settleTotalV21(cl,k,document.getElementById('v21Date').value||todayISO(),document.getElementById('v21Method').value||'PIX',document.getElementById('v21Note').value.trim(),PaymentMethods.read('v21'));if(!p)return;if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();closeModal();render();sendWhatsAppV21(cl,payoffReceiptV21(cl,k,p),'Empréstimo quitado e baixado.');}catch(e){alert(e.message);}};
+      const button=document.getElementById('v21ConfirmPayoff');
+      button.onclick=async()=>{
+        if(button.disabled)return;
+        button.disabled=true;
+        try{
+          const client=state.clients.find(x=>x.id===clientId);
+          const contract=client?.contracts?.find(x=>x.id===contractId);
+          if(!contract||contract.active===false||isPaidContract(contract))throw Error('Este contrato já foi encerrado ou removido.');
+          const fresh=payoffQuoteV21(contract);
+          if(fresh.principal!==q.principal||fresh.interest!==q.interest)throw Error('O saldo mudou. Abra a quitação novamente para conferir os valores.');
+          if(q.total<=0){alert('Este contrato já está sem saldo.');return;}
+          if(!confirm(`Confirmar pagamento total de ${brl(q.total)}?`))return;
+          const p=settleTotalV21(client,contract,document.getElementById('v21Date').value||todayISO(),document.getElementById('v21Method').value||'PIX',document.getElementById('v21Note').value.trim(),PaymentMethods.read('v21'));
+          if(!p)return;
+          if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();
+          closeModal();render();
+          sendWhatsAppV21(client,payoffReceiptV21(client,contract,p),'Empréstimo quitado e baixado.');
+        }catch(error){alert(error.message);}finally{button.disabled=false;}
+      };
     });
   }
 

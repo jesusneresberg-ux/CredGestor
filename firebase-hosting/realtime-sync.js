@@ -45,7 +45,7 @@
         const {clients=[],...fields}=wallet;
         return JSON.stringify({...fields,clientOrder:clients.map(client=>client.id)});
       };
-      const operation=crypto.randomUUID(),recordedAt=new Date().toISOString();
+      const operation=window.crypto?.randomUUID?.()||uid('history'),recordedAt=new Date().toISOString();
       function append(scope,clientId,before,after){
         if(before===after)return;
         const change=before==null?'create':after==null?'delete':'update';

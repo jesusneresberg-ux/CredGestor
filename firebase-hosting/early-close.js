@@ -167,16 +167,20 @@
       confirmBtn.onclick=async()=>{
         if(confirmBtn.disabled)return;confirmBtn.disabled=true;
         try{
-          const value=cents(amount.value),fresh=statement(cl,k,s.closingISO);
-          if(fresh.total!==s.total)throw Error('Os valores do contrato mudaram. Abra o encerramento novamente.');
+          const {cl:client,k:contract}=find(clientId,contractId);
+          if(!contract||contract.active===false||isPaidContract(contract))throw Error('Este contrato já foi encerrado ou removido.');
+          const value=cents(amount.value),fresh=statement(client,contract,s.closingISO);
+          const overdueBreakdown=quote=>JSON.stringify(quote.overdue.map(row=>[row.ref,ymd(row.due),row.remaining]));
+          if(fresh.principal!==s.principal||fresh.period.ref!==s.period.ref||fresh.currentInterest!==s.currentInterest
+            ||overdueBreakdown(fresh)!==overdueBreakdown(s))throw Error('Os valores do contrato mudaram. Abra o encerramento novamente.');
           const d=PaymentDiscount.validate(discount.value,money(fresh.total)),a=allocate(fresh,value+cents(d));
           if(d>0&&value+cents(d)!==fresh.total)throw Error('Confira o valor recebido e o desconto para quitar o total.');
           if(value>0&&value<=fresh.total&&!confirm(a.payoff?`Encerrar o contrato recebendo ${brl(money(value))}${d>0?` e concedendo desconto de ${brl(d)}`:''}?`:`Registrar ${brl(money(value))}: ${brl(money(a.overduePaid+a.currentInterest))} de juros e ${brl(money(a.capital))} de capital?`))return;
-          const r=register(cl,k,fresh,value,document.getElementById('ecMethod').value||'PIX',document.getElementById('ecNote').value.trim(),{...PaymentMethods.read('ec'),discountAmount:d});
+          const r=register(client,contract,fresh,value,document.getElementById('ecMethod').value||'PIX',document.getElementById('ecNote').value.trim(),{...PaymentMethods.read('ec'),discountAmount:d});
           if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();
           closeModal();render();
-          const text=resultText(cl,k,fresh,r,value),msg=r.type==='payoff'?'Contrato encerrado e quitado.':'Pagamento registrado e capital abatido.';
-          if(window.prepareReceiptV25)window.prepareReceiptV25(cl,text,msg);else alert(msg);
+          const text=resultText(client,contract,fresh,r,value),msg=r.type==='payoff'?'Contrato encerrado e quitado.':'Pagamento registrado e capital abatido.';
+          if(window.prepareReceiptV25)window.prepareReceiptV25(client,text,msg);else alert(msg);
         }catch(e){alert(e.message)}finally{confirmBtn.disabled=false}
       };
     });
