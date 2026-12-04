@@ -32,6 +32,7 @@ const THEMES = {
   }
 };
 
+const CLOUD_HISTORY_OUTBOX = "__pendingCloudHistory";
 const state = loadState();
 let currentView = 'dashboard';
 let clientSearch = '';
@@ -53,7 +54,6 @@ function defaultState(){
     goals:{ monthlyReceipt:0, maxDelinquency:10 }
   };
 }
-const CLOUD_HISTORY_OUTBOX = "__pendingCloudHistory";
 function loadState(){
   if(window.CREDIGESTOR_MULTITENANT)return defaultState();
   try{
