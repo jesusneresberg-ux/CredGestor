@@ -14,6 +14,11 @@
 <link rel="stylesheet" href="display-v27.css"><link rel="stylesheet" href="desktop-layout.css?v=1"><link rel="stylesheet" href="desktop-dashboard.css?v=1"><link rel="stylesheet" href="fixed-pages.css?v=63"><link rel="stylesheet" href="payment-history.css?v=30"><link rel="stylesheet" href="readability.css?v=66"><link rel="stylesheet" href="appearance-v73.css?v=73"><link rel="stylesheet" href="legibility-v74.css?v=75"><link rel="stylesheet" href="contrast-v75.css?v=75"><style>
 .next-due-highlight#nextDueHighlight { margin-block-end: 16px; }
 .next-due-highlight h2 { margin: 0; font-size: 1rem; }
+.next-due-toggle { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.next-due-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.next-due-toggle span { flex: none; width: 9px; height: 9px; margin-inline-end: 5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.next-due-toggle[aria-expanded="true"] span { transform: rotate(225deg); }
+#nextDuePanel { margin-block-start: 8px; }
 .next-due-highlight p { margin: 6px 0 0; }
 .next-due-day { margin-block-start: 12px; padding: 8px 12px; border-inline-start: 3px solid var(--line); }
 .next-due-day.next-due-first { border-inline-start: 5px solid var(--accent); }
@@ -65,7 +70,7 @@
 <script defer src="v26-core.js?v=pix-mensagem-unica23"></script>
 <script>window.CREDIGESTOR_PERSONAL_SCRIPTS=["app.js","enhancements.js","backup-csv.js","features-v5.js","features-v6.js","features-v7.js","features-v8.js","features-v10.js","features-v11.js","features-v12.js","features-v13.js","features-v15.js","features-v16.js","features-v18.js","features-v19.js","features-v20.js","payment-methods.js","features-v21.js","features-v22.js","features-v23.js","features-v24.js","features-v25.js","features-simulator.js","renegotiate.js","contract-date.js","received-receipt.js","payment-routes.js","dashboard-back.js","charge-search.js","features-payment-history.js","early-close.js","dashboard-link.js","features-v29.js","capitalization.js","payment-fifo.js","app-icon.js","readability.js","realtime-sync.js","desktop-dashboard.js","features-v30.js","appearance-v73.js","legibility-v74.js","next-due.js"];</script>
 <script defer src="account-approvals.js?v=admin-1h-1"></script>
-<script defer src="personal-login.js?v=81-gravacao-carteira"></script>
+<script defer src="personal-login.js?v=82-botao-vencimentos"></script>
 </body>
 </html>
 

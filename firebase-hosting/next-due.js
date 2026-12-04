@@ -25,6 +25,8 @@
       ||a.cl.name.localeCompare(b.cl.name,'pt-BR')||a.ref.localeCompare(b.ref));
   }
 
+  let expanded=false;
+
   function refreshNextDue(){
     if(currentView!=='dashboard')return;
     const view=document.getElementById('view');
@@ -35,7 +37,16 @@
       card=document.createElement('section');
       card.id='nextDueHighlight';
       card.className='card next-due-highlight';
-      card.setAttribute('aria-labelledby','nextDueTitle');
+      card.setAttribute('aria-labelledby','nextDueToggle');
+      card.innerHTML='<h2><button type="button" class="next-due-toggle" id="nextDueToggle" aria-controls="nextDuePanel">Próximos vencimentos<span aria-hidden="true"></span></button></h2>'
+        +'<div id="nextDuePanel"></div>';
+      const toggle=card.querySelector('#nextDueToggle'),panel=card.querySelector('#nextDuePanel');
+      const updateVisibility=()=>{
+        toggle.setAttribute('aria-expanded',String(expanded));
+        panel.hidden=!expanded;
+      };
+      toggle.onclick=()=>{expanded=!expanded;updateVisibility();};
+      updateVisibility();
       portfolio.after(card);
     }
 
@@ -47,8 +58,7 @@
     }
 
     const days=[...groups.entries()].slice(0,5);
-    const html='<div class="row space"><h2 id="nextDueTitle">Próximos vencimentos</h2>'
-      +'<button type="button" class="small-btn" data-next-due-all>Ver cobranças</button></div>'
+    const html='<button type="button" class="small-btn" data-next-due-all>Ver cobranças</button>'
       +(days.length?days.map(([day,charges],index)=>
         '<div class="next-due-day'+(index===0?' next-due-first':'')+'"><h3><time datetime="'+day+'">'
         +charges[0].due.toLocaleDateString('pt-BR')+'</time>'
@@ -60,11 +70,12 @@
           +'" data-next-due-contract="'+esc(c.id)+'" data-next-due-ref="'+esc(ref)+'">Pagamentos</button></div></li>').join('')
         +'</ul></div>').join(''):'<p>Nenhuma cobrança em aberto a partir de hoje.</p>');
 
-    if(card.dataset.rendered===html)return;
-    card.innerHTML=html;
-    card.dataset.rendered=html;
-    card.querySelector('[data-next-due-all]').onclick=()=>document.querySelector('.nav-btn[data-view="charges"]').click();
-    card.querySelectorAll('[data-next-due-client]').forEach(button=>{
+    const panel=card.querySelector('#nextDuePanel');
+    if(panel.dataset.rendered===html)return;
+    panel.innerHTML=html;
+    panel.dataset.rendered=html;
+    panel.querySelector('[data-next-due-all]').onclick=()=>document.querySelector('.nav-btn[data-view="charges"]').click();
+    panel.querySelectorAll('[data-next-due-client]').forEach(button=>{
       button.onclick=()=>openPaymentModal(button.dataset.nextDueClient,button.dataset.nextDueContract,button.dataset.nextDueRef);
     });
   }
