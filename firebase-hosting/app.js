@@ -54,10 +54,17 @@ function defaultState(){
     goals:{ monthlyReceipt:0, maxDelinquency:10 }
   };
 }
+function readWallet(){
+  return WALLET_SESSION?.wallet ? WALLET_SESSION.wallet.read() : localStorage.getItem(DB_KEY);
+}
+function writeWallet(raw){
+  if(WALLET_SESSION?.wallet)WALLET_SESSION.wallet.write(raw);
+  else localStorage.setItem(DB_KEY,raw);
+}
 function loadState(){
   if(window.CREDIGESTOR_MULTITENANT)return defaultState();
   try{
-    const raw=localStorage.getItem(DB_KEY);
+    const raw=readWallet();
     if(!raw)return defaultState();
     const data=JSON.parse(raw);
     delete data[CLOUD_HISTORY_OUTBOX];
@@ -76,7 +83,7 @@ function saveState(){
     const data={...state};
     delete data[CLOUD_HISTORY_OUTBOX];
     window.CrediGestorRealtimeSync?.prepareLocalSave(data);
-    localStorage.setItem(DB_KEY, JSON.stringify(data));
+    writeWallet(JSON.stringify(data));
   }catch(error){alert('Não foi possível salvar neste aparelho. Exporte um backup antes de fechar.');throw error;}
   applySettings();
   return true;
@@ -553,8 +560,18 @@ function openMovementModal(clientId, contractId){
     document.getElementById('saveMovementBtn').onclick=()=>{
       const amount=Number(document.getElementById('mAmount').value)||0;if(amount<=0){alert('Informe um valor maior que zero.');return}
       const type=document.getElementById('mType').value;
-      k.movements.push({id:uid('mv'),type,interestFromNextDue:type==='increase',amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
-      saveState();closeModal();openClientDetail(clientId);
+      if(state.clients.find(x=>x.id===clientId)?.contracts?.find(x=>x.id===contractId)!==k){
+        alert('O contrato foi atualizado em outro aparelho. Abra o contrato novamente.');
+        return;
+      }
+      const previous=JSON.stringify(k);
+      (k.movements??=[]).push({id:uid('mv'),type,interestFromNextDue:type==='increase',amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
+      try{saveState();}catch(error){
+        Object.keys(k).forEach(key=>delete k[key]);
+        Object.assign(k,JSON.parse(previous));
+        return;
+      }
+      closeModal();openClientDetail(clientId);
     };
   });
 }

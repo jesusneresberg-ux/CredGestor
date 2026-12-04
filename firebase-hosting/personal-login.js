@@ -55,30 +55,84 @@
     const token=++epoch;
     
     lock('Preparando sua carteira…');
-    try{const status=await access.authorize(user,status=>{++epoch;localStorage.removeItem(SESSION);lock(approvalMessage(status));});if(token!==epoch||auth.currentUser?.uid!==user.uid)return;if(status!==true&&status!=='approved'){lock(approvalMessage(status));return;}if(!explicit&&!activeSession(user.uid)){lock('Entre com e-mail e senha para continuar.');return;}await seed(user,token);if(token!==epoch)return;if(!started){loadedUid=user.uid;window.CREDIGESTOR_WALLET_SESSION=Object.freeze({uid:user.uid,key:walletKey(user.uid)});await launch();started=true;}if(token!==epoch||!sameUser(user.uid))return;if(document.hidden){lock('Aplicativo em segundo plano. Volte para continuar.');return;}unlocked=true;if(explicit)localStorage.setItem(SESSION,JSON.stringify({uid:user.uid,at:Date.now()}));document.body.dataset.v26Locked='false';document.body.dataset.v26Role=user.uid===OWNER?'administrador':'usuario';document.getElementById('app').style.display='';document.getElementById('app').inert=false;document.getElementById('modal').inert=false;gate.style.display='none';}catch(e){if(token===epoch)lock(errorText(e),true);}
+    try{const status=await access.authorize(user,status=>{++epoch;localStorage.removeItem(SESSION);lock(approvalMessage(status));});if(token!==epoch||auth.currentUser?.uid!==user.uid)return;if(status!==true&&status!=='approved'){lock(approvalMessage(status));return;}if(!explicit&&!activeSession(user.uid)){lock('Entre com e-mail e senha para continuar.');return;}if(!started){const key=walletKey(user.uid),wallet=await openWallet(key);if(token!==epoch)return;await seed(user,token,wallet);if(token!==epoch)return;loadedUid=user.uid;window.CREDIGESTOR_WALLET_SESSION=Object.freeze({uid:user.uid,key,wallet});await launch();started=true;}if(token!==epoch||!sameUser(user.uid))return;if(document.hidden){lock('Aplicativo em segundo plano. Volte para continuar.');return;}unlocked=true;if(explicit)localStorage.setItem(SESSION,JSON.stringify({uid:user.uid,at:Date.now()}));document.body.dataset.v26Locked='false';document.body.dataset.v26Role=user.uid===OWNER?'administrador':'usuario';document.getElementById('app').style.display='';document.getElementById('app').inert=false;document.getElementById('modal').inert=false;gate.style.display='none';}catch(e){if(token===epoch)lock(errorText(e),true);}
   }
   function archive(value,key){return new Promise((resolve,reject)=>{const r=indexedDB.open('credigestor-individual-recovery',1);r.onupgradeneeded=()=>r.result.createObjectStore('snapshots');r.onerror=()=>reject(Error('Não foi possível criar a cópia de recuperação no aparelho.'));r.onsuccess=()=>{const db=r.result,tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(value,key);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(Error('Não foi possível preservar a cópia de recuperação.'));};};});}
-  async function seed(user,token){
-    const key=walletKey(user.uid);
-    // Para usuários não-OWNER: cria carteira vazia apenas se não existir nada no localStorage.
-    // Se já existe algo (backup restaurado ou sync anterior), respeita e deixa o realtime-sync decidir.
-    if(user.uid!==OWNER){if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({clients:[],settings:{appName:'CrediGestor',theme:'aurora',notifyDays:[7,3,1,0]},goals:{monthlyReceipt:0,maxDelinquency:10}}));return;}
-    const existing=localStorage.getItem(KEY);if(existing){CrediGestorCore.validate(JSON.parse(existing));return;}
+  async function openWallet(key){
+    let db=null;
+    if(window.indexedDB){
+      db=await new Promise(resolve=>{
+        const request=indexedDB.open('credigestor-personal-wallet',1);
+        request.onupgradeneeded=()=>request.result.createObjectStore('wallets');
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>resolve(null);
+        request.onblocked=()=>resolve(null);
+      });
+    }
+    const stored=db?await new Promise((resolve,reject)=>{
+      const request=db.transaction('wallets').objectStore('wallets').get(key);
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    }):undefined;
+    let large=typeof stored==='string',raw=large?stored:localStorage.getItem(key);
+    let pending=Promise.resolve(),durable=true;
+    return Object.freeze({
+      read:()=>raw,
+      settled:()=>pending,
+      durable:()=>durable,
+      write(value){
+        if(!large){
+          try{localStorage.setItem(key,value);raw=value;return;}
+          catch(error){if(error.name!=='QuotaExceededError'||!db)throw error;}
+        }
+        const tx=db.transaction('wallets','readwrite');
+        tx.objectStore('wallets').put(value,key);
+        large=true;
+        raw=value;
+        durable=false;
+        pending=new Promise((resolve,reject)=>{
+          tx.oncomplete=()=>{
+            if(raw===value)durable=true;
+            // Free the original quota only after committing the replacement.
+            try{localStorage.removeItem(key);}catch(error){console.warn('Limpeza da carteira local',error);}
+            resolve();
+          };
+          tx.onabort=()=>reject(tx.error||Error('Não foi possível guardar a carteira no aparelho.'));
+        });
+        pending.catch(error=>{
+          console.warn('Carteira local',error);
+          window.CrediGestorRealtimeSync?.reportLocalFailure();
+        });
+      }
+    });
+  }
+  async function seed(user,token,wallet){
+    const existing=wallet.read();
+    if(existing){if(user.uid===OWNER)CrediGestorCore.validate(JSON.parse(existing));return;}
+    if(user.uid!==OWNER){
+      wallet.write(JSON.stringify({clients:[],settings:{appName:'CrediGestor',theme:'aurora',notifyDays:[7,3,1,0]},goals:{monthlyReceipt:0,maxDelinquency:10}}));
+      await wallet.settled();
+      return;
+    }
     const guard=()=>{if(token!==epoch||auth.currentUser?.uid!==OWNER)throw Error('A conta mudou. Abra novamente com sua conta.');};
-    const db=firebase.firestore(),root=db.collection('organizations').doc(ORG),ref=root.collection('appData').doc('main');
+    const db=firebase.firestore();
+    const personal=await db.collection('personalWallets').doc(user.uid).get({source:'server'});guard();
+    if(personal.exists)return;
+    const root=db.collection('organizations').doc(ORG),ref=root.collection('appData').doc('main');
     const snap=await ref.get({source:'server'});guard();if(!snap.exists)throw Error('Não foi encontrada a carteira anterior. Nenhum dado foi substituído.');
     const [head,receipts]=await Promise.all([CrediGestorCore.hydrate(ref,snap.data(),guard),root.collection('paymentEvents').get({source:'server'})]);guard();
     const projection=CrediGestorCore.materialize(head,new Map(receipts.docs.map(d=>[d.id,d.data()])));
-    const wallet=CrediGestorCore.validate(projection.state),raw=JSON.stringify(wallet);
-    await archive({organizationId:ORG,revision:head.revision,state:wallet,receiptWarnings:projection.warnings},'cloud-before-personal');guard();
+    const legacyWallet=CrediGestorCore.validate(projection.state),raw=JSON.stringify(legacyWallet);
+    await archive({organizationId:ORG,revision:head.revision,state:legacyWallet,receiptWarnings:projection.warnings},'cloud-before-personal');guard();
     const legacy=localStorage.getItem('credigestor_v1');if(legacy)await archive(legacy,'local-before-personal');guard();
-    if(localStorage.getItem(KEY))return;
-    try{localStorage.setItem(KEY,raw);}catch(_){throw Error('Falta espaço no aparelho para a carteira. A cópia original permanece na nuvem.');}
+    if(wallet.read()||localStorage.getItem(KEY))return;
+    wallet.write(raw);
+    await wallet.settled();
   }
   async function launch(){
     // Start every download together, but execute in dependency order.
     // No application code runs before the authenticated wallet is selected.
-    await Promise.all(window.CREDIGESTOR_PERSONAL_SCRIPTS.map(name=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=name+'?v=80-ordem-painel';s.onload=resolve;s.onerror=()=>reject(Error('Não foi possível carregar a tela. Recarregue a página.'));document.body.append(s);})));
+    await Promise.all(window.CREDIGESTOR_PERSONAL_SCRIPTS.map(name=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=name+'?v=81-gravacao-carteira';s.onload=resolve;s.onerror=()=>reject(Error('Não foi possível carregar a tela. Recarregue a página.'));document.body.append(s);})));
     const reversed=loadedUid===OWNER?window.CrediGestorCapitalization.reverseAutomatic():null;
     if(reversed)openModal('<h2>Juros automáticos retirados</h2><p>Foram retirados '+brl(reversed.total)+' de '+reversed.contracts+' contrato(s), referentes à atualização automática anterior.</p><p>Pagamentos e movimentos manuais foram preservados. Uma cópia anterior foi guardada neste aparelho. Novos juros de atraso devem ser lançados em Pagamentos → Inserir juros de atraso.</p>');
     document.getElementById('accountQuickBtn').onclick=openAccount;
@@ -91,7 +145,7 @@
   async function openAccount(){
     if(!allowed(auth.currentUser)||!unlocked)return;
     const accountUid=auth.currentUser.uid;
-    account.innerHTML='<div class="v26-actions"><button id="personalClose">Fechar</button><button id="personalLogout">Sair da conta</button></div><h2>Minha conta</h2><p id="personalEmail"></p><p>Sua entrada permanece ativa neste aparelho por 1 hora, inclusive em segundo plano. Depois, entre novamente.</p><p>As alterações são salvas neste navegador. Exporte um backup para guardar uma cópia ou transferir para outro aparelho.</p><div class="v26-actions"><button id="personalBackup">Baixar backup atual</button><button id="personalDraft" hidden>Recuperar alterações pendentes da versão anterior</button></div><p id="personalRecoveryMessage" role="status"></p>';
+    account.innerHTML='<div class="v26-actions"><button id="personalClose">Fechar</button><button id="personalLogout">Sair da conta</button></div><h2>Minha conta</h2><p id="personalEmail"></p><p>Sua entrada permanece ativa neste aparelho por 1 hora, inclusive em segundo plano. Depois, entre novamente.</p><p>As alterações são sincronizadas entre os aparelhos em que você usa esta conta. Você também pode baixar uma cópia da carteira.</p><div class="v26-actions"><button id="personalBackup">Baixar backup atual</button><button id="personalDraft" hidden>Recuperar alterações pendentes da versão anterior</button></div><p id="personalRecoveryMessage" role="status"></p>';
     account.querySelector('#personalEmail').textContent=auth.currentUser.email;account.querySelector('#personalClose').onclick=()=>account.close();
     account.querySelector('#personalLogout').onclick=async()=>{account.close();lock('Saindo da conta…');try{access.clear();localStorage.removeItem(SESSION);await auth.signOut();}catch(e){lock(e.message,true);}};
     const security=document.createElement('section');security.innerHTML='<h3>Segurança</h3><form id="setPasswordForm"><label>Definir senha da conta<input id="newAccountPassword" type="password" autocomplete="new-password" minlength="8" required></label><button>Salvar senha</button></form><p id="securityMessage" role="status"></p>';account.append(security);

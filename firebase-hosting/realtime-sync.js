@@ -10,10 +10,20 @@
   const user=firebase.auth().currentUser;if(!user)return;
   const uid=user.uid,db=firebase.firestore(),root=db.collection('personalWallets').doc(uid),clientsRef=root.collection('clients');
   const META_KEY='credigestor-realtime-sync-v1:'+uid,DEVICE_KEY='credigestor-device-id';
-  const deviceId=localStorage.getItem(DEVICE_KEY)||(()=>{const id='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem(DEVICE_KEY,id);return id;})();
+  const deviceId=localStorage.getItem(DEVICE_KEY)||(()=>{
+    const id='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);
+    try{localStorage.setItem(DEVICE_KEY,id);}catch(error){console.warn('Identificação do aparelho',error);}
+    return id;
+  })();
   const hash=text=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (h2>>>0).toString(36)+(h1>>>0).toString(36);};
   const readMeta=()=>{try{return {clients:{},top:'',initialized:false,...JSON.parse(localStorage.getItem(META_KEY)||'{}')}}catch(_){return {clients:{},top:'',initialized:false}}};
-  let meta=readMeta();const writeMeta=()=>localStorage.setItem(META_KEY,JSON.stringify(meta));
+  let meta=readMeta();
+  function writeMeta(){
+    try{localStorage.setItem(META_KEY,JSON.stringify(meta));}
+    catch(error){console.warn('Metadados da sincronização',error);}
+  }
+  const wallet=window.CREDIGESTOR_WALLET_SESSION?.wallet;
+  const offlineStatus=()=>wallet?.durable()===false?'Sem internet — gravação local pendente':'Sem internet — salvo no aparelho';
   const topOf=()=>{const top={};for(const k of Object.keys(state))if(k!=='clients')top[k]=state[k];return JSON.stringify(top);};
   const clientJson=c=>JSON.stringify(c);
   let ready=false,applying=false,pushTimer=null,pushing=null,renderTimer=null,unsubs=[];
@@ -24,7 +34,7 @@
   document.body.appendChild(pill);
   const status=(text,color)=>{pill.textContent=text;pill.style.background=color||'#1e293b';};
   status('Conectando…');
-  window.addEventListener('offline',()=>status('Sem internet — salvo no aparelho','#92400e'));
+  window.addEventListener('offline',()=>status(offlineStatus(),'#92400e'));
   window.addEventListener('online',()=>{status('Sincronizando…');if(!ready)begin();else schedulePush(200);});
 
   // A sincronização antiga pelo Google Drive substitui a carteira inteira; fica desligada aqui.
@@ -33,7 +43,7 @@
   function archive(value,key){return new Promise(resolve=>{try{const r=indexedDB.open('credigestor-individual-recovery',1);r.onupgradeneeded=()=>r.result.createObjectStore('snapshots');r.onerror=()=>resolve(false);r.onsuccess=()=>{const d=r.result,tx=d.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(value,key);tx.oncomplete=()=>{d.close();resolve(true)};tx.onerror=()=>{d.close();resolve(false)};};}catch(_){resolve(false)}});}
 
   const historyRef=root.collection('history');
-  function savedWallet(){return JSON.parse(localStorage.getItem(DB_KEY)||'{}');}
+  function savedWallet(){return JSON.parse((wallet?wallet.read():localStorage.getItem(DB_KEY))||'{}');}
   function prepareLocalSave(data){
     const saved=savedWallet();
     const pending=saved[CLOUD_HISTORY_OUTBOX]||[];
@@ -45,7 +55,7 @@
         const {clients=[],...fields}=wallet;
         return JSON.stringify({...fields,clientOrder:clients.map(client=>client.id)});
       };
-      const operation=window.crypto?.randomUUID?.()||uid('history'),recordedAt=new Date().toISOString();
+      const operation=window.crypto?.randomUUID?.()||(deviceId+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)),recordedAt=new Date().toISOString();
       function append(scope,clientId,before,after){
         if(before===after)return;
         const change=before==null?'create':after==null?'delete':'update';
@@ -84,7 +94,8 @@
       pending=(saved[CLOUD_HISTORY_OUTBOX]||[]).filter(entry=>!sent.has(entry.id));
       if(pending.length)saved[CLOUD_HISTORY_OUTBOX]=pending;
       else delete saved[CLOUD_HISTORY_OUTBOX];
-      localStorage.setItem(DB_KEY,JSON.stringify(saved));
+      if(wallet)wallet.write(JSON.stringify(saved));
+      else localStorage.setItem(DB_KEY,JSON.stringify(saved));
     }
   }
 
@@ -93,7 +104,7 @@
 
   // Envia somente o que mudou desde a última sincronização.
   async function push(full=false){
-    if(!ready&&!full)return;
+    if((!ready&&!full)||firebase.auth().currentUser?.uid!==uid)return;
     const writes=[],ids=new Set(),stamp=firebase.firestore.FieldValue.serverTimestamp();
     for(const c of state.clients||[]){
       ids.add(c.id);const json=clientJson(c),h=hash(json);
@@ -102,9 +113,11 @@
     for(const id of Object.keys(meta.clients))if(!ids.has(id))writes.push({ref:clientsRef.doc(id),data:{json:'',hash:'',deleted:true,device:deviceId,updatedAt:stamp},id,h:null});
     const top=topOf(),topHash=hash(top),order=(state.clients||[]).map(c=>c.id),orderHash=hash(order.join(','));
     const topChanged=full||meta.top!==topHash||meta.order!==orderHash;
-    if(!writes.length&&!topChanged&&!(savedWallet()[CLOUD_HISTORY_OUTBOX]||[]).length)return;
+    if(!writes.length&&!topChanged&&!(savedWallet()[CLOUD_HISTORY_OUTBOX]||[]).length){
+      status(navigator.onLine?'Sincronizado':offlineStatus(),navigator.onLine?'#166534':'#92400e');
+      return;
+    }
     status('Sincronizando…');
-    await pushHistory();
     for(let i=0;i<writes.length||(i===0&&topChanged);i+=400){
       const batch=db.batch(),slice=writes.slice(i,i+400);
       for(const w of slice)batch.set(w.ref,w.data);
@@ -114,13 +127,14 @@
       if(i+400>=writes.length&&topChanged){meta.top=topHash;meta.order=orderHash;}
       writeMeta();
     }
+    await pushHistory();
     status('Sincronizado','#166534');
   }
   function flush(){
     if(!ready)return;
     pushing=(pushing||Promise.resolve()).then(()=>push()).catch(e=>{
       console.warn('Sincronização',e);
-      status(navigator.onLine?'Falha ao sincronizar — tentando de novo':'Sem internet — salvo no aparelho','#92400e');
+      status(navigator.onLine?'Falha ao sincronizar — tentando de novo':offlineStatus(),'#92400e');
       setTimeout(()=>schedulePush(),15000);
     });
     return pushing;
@@ -131,7 +145,10 @@
     pushTimer=setTimeout(flush,delay);
   }
   const baseSave=window.saveState;
-  window.saveState=function(){const result=baseSave.apply(this,arguments);if(!applying)schedulePush();return result;};
+  window.saveState=function(){const result=baseSave.apply(this,arguments);if(!applying){
+    status(navigator.onLine?'Sincronizando…':offlineStatus(),'#92400e');
+    schedulePush();
+  }return result;};
 
   // Aplica alterações vindas de outros aparelhos.
   function applyClient(id,data){
@@ -162,8 +179,7 @@
       let changed=false;
       for(const ch of snap.docChanges()){if(ch.type==='removed')continue;if(applyClient(ch.doc.id,ch.doc.data()))changed=true;}
       if(changed){writeMeta();persistLocal();scheduleRender();}
-      const pending=(savedWallet()[CLOUD_HISTORY_OUTBOX]||[]).length;
-      status(!navigator.onLine?'Sem internet — salvo no aparelho':pending?'Histórico pendente':'Sincronizado',pending?'#92400e':navigator.onLine?'#166534':'#92400e');
+      if(!navigator.onLine)status(offlineStatus(),'#92400e');
       schedulePush(300); // envia edições locais que estavam pendentes
     },e=>{console.warn(e);status('Sincronização indisponível','#991b1b');}));
     unsubs.push(root.onSnapshot(doc=>{
@@ -210,7 +226,8 @@
     }
     ready=true;listen();schedulePush(0);
   }
-  window.CrediGestorRealtimeSync=Object.freeze({pushNow:flush,prepareLocalSave,status:()=>pill.textContent,deviceId});
+  window.CrediGestorRealtimeSync=Object.freeze({pushNow:flush,prepareLocalSave,status:()=>pill.textContent,
+    reportLocalFailure:()=>status('Falha na gravação local — mantenha o app aberto para sincronizar','#991b1b'),deviceId});
   let starting=null;
   function begin(){if(ready||starting)return;starting=start().catch(e=>{console.warn('Sincronização em tempo real',e);status(e.code==='permission-denied'?'Sincronização sem permissão':navigator.onLine?'Sincronização indisponível':'Sem internet — salvo no aparelho','#991b1b');}).finally(()=>{starting=null;});}
   begin();

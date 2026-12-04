@@ -50,6 +50,15 @@ function device(name,shared,clients,storage=new Map()){
   // Pagamento lançado em A aparece em B.
   A.state.clients[0].contracts.push({id:'k1',payments:[{reference:'2026-11',amount:100}]});A.saveState();await tick(900);
   assert.equal(B.state.clients[0].contracts[0].payments[0].amount,100);assert.ok(B.renders>0);
+  // Both capital movements reach the second device and the history.
+  const contract=A.state.clients[0].contracts[0];
+  contract.movements=[{id:'increase',type:'increase',amount:600,interestFromNextDue:true}];
+  A.saveState();
+  contract.movements.push({id:'amortization',type:'amortization',amount:200});
+  A.saveState();await tick(900);
+  assert.equal(JSON.stringify(B.state.clients[0].contracts[0].movements),JSON.stringify(contract.movements));
+  const movementHistory=[...shared.docs].filter(([key,entry])=>key.includes('/history/')&&entry.clientId==='c1'&&entry.version==='after');
+  for(const count of [1,2])assert.ok(movementHistory.some(([,entry])=>JSON.parse(entry.json).contracts[0]?.movements?.length===count));
   // Cliente novo em B aparece em A; exclusão em A some em B; ordem preservada.
   B.state.clients.push({id:'c3',name:'Carla',contracts:[]});B.saveState();await tick(900);
   assert.deepEqual([...A.state.clients].map(c=>c.name),['Ana','Bruno','Carla']);

@@ -36,6 +36,35 @@ const fs=require('fs'),assert=require('node:assert/strict');
  assert.equal(bothRequested,true,'script downloads should overlap');
  assert.deepEqual(await page.evaluate(()=>bootOrder),['first','second'],'dependencies execute in order');
  assert.deepEqual(await page.evaluate(()=>calls[0]),['owner@example.com','secret123']);
+ // The historical wallet stays readable when localStorage rejects a larger save.
+ await page.evaluate(async()=>{
+  const wallet=window.CREDIGESTOR_WALLET_SESSION.wallet;
+  const original=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key==='credigestor_single_owner_v25')throw new DOMException('Quota cheia','QuotaExceededError');
+   return original.call(this,key,value);
+  };
+  try{
+   wallet.write(JSON.stringify({clients:[{id:'c1',contracts:[{id:'k1',movements:[{type:'increase',amount:600}]}]}]}));
+   wallet.write(JSON.stringify({clients:[{id:'c1',contracts:[{id:'k1',movements:[{type:'increase',amount:600},{type:'amortization',amount:200}]}]}]}));
+   await wallet.settled();
+  }finally{Storage.prototype.setItem=original;}
+ });
+ const persisted=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('credigestor-personal-wallet',1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result;
+   const request=db.transaction('wallets').objectStore('wallets').get('credigestor_single_owner_v25');
+   request.onerror=()=>{db.close();reject(request.error);};
+   request.onsuccess=()=>{db.close();resolve(JSON.parse(request.result));};
+  };
+ }));
+ assert.deepEqual(persisted.clients[0].contracts[0].movements,[
+  {type:'increase',amount:600},{type:'amortization',amount:200}
+ ]);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('credigestor_single_owner_v25')),null);
+
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});
  assert.equal(await page.locator('#app').evaluate(e=>e.inert),false,'background keeps the one-hour session');
  await page.clock.install();

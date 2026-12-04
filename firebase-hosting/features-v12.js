@@ -160,7 +160,8 @@
     try{
       const incoming=preserveDeviceSettings(JSON.parse(JSON.stringify(remote.state)));
       Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,incoming);
-      localStorage.setItem(DB_KEY,JSON.stringify(state));
+      if(window.CREDIGESTOR_WALLET_SESSION?.wallet)saveState();
+      else localStorage.setItem(DB_KEY,JSON.stringify(state));
       applySettings();
       if(typeof render==='function')render();
       setMeta({localUpdatedAt:Number(remote.updatedAt)||now(),lastRemoteUpdatedAt:Number(remote.updatedAt)||now(),lastSyncedAt:now()});

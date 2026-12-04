@@ -93,7 +93,7 @@
       if(canonical!==k)throw Error('O contrato foi atualizado. Abra o pagamento novamente para registrar a baixa.');
       saveState();
       if(!window.CREDIGESTOR_MULTITENANT){
-        const saved=JSON.parse(localStorage.getItem(DB_KEY)||'null'),stored=saved?.clients?.find(x=>x.id===cl.id)?.contracts?.find(x=>x.id===k.id);
+        const saved=JSON.parse((typeof readWallet==='function'?readWallet():localStorage.getItem(DB_KEY))||'null'),stored=saved?.clients?.find(x=>x.id===cl.id)?.contracts?.find(x=>x.id===k.id);
         if(!stored||JSON.stringify(stored)!==JSON.stringify(k)||!stored[collection]?.some(x=>x.id===eventId))throw Error('A baixa não foi confirmada no armazenamento. Nenhum comprovante de pagamento será emitido.');
       }
       return true;
@@ -187,7 +187,7 @@
       document.getElementById('v21ConfirmPartial').onclick=async e=>{
         const button=e.currentTarget;if(button.disabled)return;button.disabled=true;try{
         const p=registerParcelV21(cl,k,month.value,Number(amount.value),document.getElementById('v21Date').value||ymd(new Date()),document.getElementById('v21Method').value,document.getElementById('v21Note').value.trim(),undefined,true,null,{...PaymentMethods.read('v21'),discountAmount:PaymentDiscount.read()});
-        if(!p)return;if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();closeModal();render();showAdvanceReceiptV21(cl,k,p);
+        if(!p)return;if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();else if(window.CREDIGESTOR_WALLET_SESSION?.wallet?.durable()===false)await window.CREDIGESTOR_WALLET_SESSION.wallet.settled();closeModal();render();showAdvanceReceiptV21(cl,k,p);
         }catch(error){alert(error.message);}finally{button.disabled=false;}
       };
     });
@@ -248,7 +248,7 @@
       document.getElementById('v21Back').onclick=()=>openPaymentsHubV21(clientId,contractId,ref);
       PaymentDiscount.bind(cl,k);
       const referenceField=document.getElementById('v27ReferenceField'),paidDateField=document.getElementById('v21Date'),referenceDateField=document.getElementById('v27ReferenceDate');function showLateReference(){const refValue=document.getElementById('v21Ref').value;const parts=refValue.split('-').map(Number);const actual=parts[0]&&parts[1]?chargeFor(cl,k,parts[0],parts[1]-1):null;referenceField.hidden=!(actual&&paidDateField.value>ymd(actual.due));}paidDateField.addEventListener('change',showLateReference);referenceDateField.addEventListener('change',showLateReference);showLateReference();
-      document.getElementById('v21ConfirmParcel').onclick=async e=>{const button=e.currentTarget;if(button.disabled)return;button.disabled=true;button.textContent='Salvando pagamento…';try{const amount=Number(document.getElementById('v21Amount').value)||0;if(amount<=0){alert('Informe um valor maior que zero.');return}const input={reference:document.getElementById('v21Ref').value.trim()||ref,amount,paidAt:document.getElementById('v21Date').value||todayISO(),method:document.getElementById('v21Method').value||'PIX',note:document.getElementById('v21Note').value.trim()};input.referenceDate=document.getElementById('v27ReferenceDate').value;if(!input.referenceDate){alert('Informe a data de referência da cobrança.');return}const p=registerParcelV21(cl,k,input.reference,input.amount,input.paidAt,input.method,input.note,input.referenceDate,false,null,{...PaymentMethods.read('v21'),discountAmount:PaymentDiscount.read()});if(!p)return;if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();closeModal();render();if(p.remainingForMonth>0)showAdvanceReceiptV21(cl,k,p);else sendWhatsAppV21(cl,paymentReceiptV21(cl,k,p),'Pagamento registrado.');}catch(e){alert(e.message);}finally{button.disabled=false;button.textContent='Confirmar e enviar comprovante';}};
+      document.getElementById('v21ConfirmParcel').onclick=async e=>{const button=e.currentTarget;if(button.disabled)return;button.disabled=true;button.textContent='Salvando pagamento…';try{const amount=Number(document.getElementById('v21Amount').value)||0;if(amount<=0){alert('Informe um valor maior que zero.');return}const input={reference:document.getElementById('v21Ref').value.trim()||ref,amount,paidAt:document.getElementById('v21Date').value||todayISO(),method:document.getElementById('v21Method').value||'PIX',note:document.getElementById('v21Note').value.trim()};input.referenceDate=document.getElementById('v27ReferenceDate').value;if(!input.referenceDate){alert('Informe a data de referência da cobrança.');return}const p=registerParcelV21(cl,k,input.reference,input.amount,input.paidAt,input.method,input.note,input.referenceDate,false,null,{...PaymentMethods.read('v21'),discountAmount:PaymentDiscount.read()});if(!p)return;if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();else if(window.CREDIGESTOR_WALLET_SESSION?.wallet?.durable()===false)await window.CREDIGESTOR_WALLET_SESSION.wallet.settled();closeModal();render();if(p.remainingForMonth>0)showAdvanceReceiptV21(cl,k,p);else sendWhatsAppV21(cl,paymentReceiptV21(cl,k,p),'Pagamento registrado.');}catch(e){alert(e.message);}finally{button.disabled=false;button.textContent='Confirmar e enviar comprovante';}};
     });
   }
   function switchToAmortizationV21(clientId,contractId,ref,amountId,prefix='v21'){
@@ -267,7 +267,7 @@
       const amount=document.getElementById('v21Amount'),newBal=document.getElementById('v21NewBalance'),newInt=document.getElementById('v21NewInterest');
       amount.oninput=()=>{const a=Math.max(0,Number(amount.value)||0),b=Math.max(0,before-a),i=k.billingType==='interest'?b*(Number(k.interestRate)||0)/100:currentInterestV21({...k,currentPrincipal:b,initialPrincipal:b,movements:[]});newBal.textContent=brl(b);newInt.textContent=`Novos juros: ${brl(i)}`};
       document.getElementById('v21Back').onclick=()=>openPaymentsHubV21(clientId,contractId,ref);
-      document.getElementById('v21ConfirmAmort').onclick=async()=>{try{const a=Number(amount.value)||0;if(a<=0||a>=before){alert(`Para amortização, informe um valor menor que ${brl(before)}. Para zerar o contrato, use “Quitar Capital + Juros”.`);return}const mov=registerAmortizationV21(cl,k,a,document.getElementById('v21Date').value||todayISO(),document.getElementById('v21Note').value.trim(),document.getElementById('v21Method').value,PaymentMethods.read('v21'));if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();closeModal();render();sendWhatsAppV21(cl,amortizationReceiptV21(cl,k,mov),'Amortização salva. Capital reduzido; confira as parcelas ainda devidas em Cobranças.');}catch(e){alert(e.message);}};
+      document.getElementById('v21ConfirmAmort').onclick=async e=>{const button=e.currentTarget;if(button.disabled)return;button.disabled=true;try{const a=Number(amount.value)||0;if(a<=0||a>=before){alert(`Para amortização, informe um valor menor que ${brl(before)}. Para zerar o contrato, use “Quitar Capital + Juros”.`);return}const mov=registerAmortizationV21(cl,k,a,document.getElementById('v21Date').value||todayISO(),document.getElementById('v21Note').value.trim(),document.getElementById('v21Method').value,PaymentMethods.read('v21'));if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();else if(window.CREDIGESTOR_WALLET_SESSION?.wallet?.durable()===false)await window.CREDIGESTOR_WALLET_SESSION.wallet.settled();closeModal();render();sendWhatsAppV21(cl,amortizationReceiptV21(cl,k,mov),'Amortização salva. Capital reduzido; confira as parcelas ainda devidas em Cobranças.');}catch(e){alert(e.message);}finally{button.disabled=false;}};
     });
   }
   function openPayoffV21(clientId,contractId,ref){
@@ -289,7 +289,7 @@
           if(!confirm(`Confirmar pagamento total de ${brl(q.total)}?`))return;
           const p=settleTotalV21(client,contract,document.getElementById('v21Date').value||todayISO(),document.getElementById('v21Method').value||'PIX',document.getElementById('v21Note').value.trim(),PaymentMethods.read('v21'));
           if(!p)return;
-          if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();
+          if(window.CREDIGESTOR_MULTITENANT)await window.CrediGestorCloud.flush();else if(window.CREDIGESTOR_WALLET_SESSION?.wallet?.durable()===false)await window.CREDIGESTOR_WALLET_SESSION.wallet.settled();
           closeModal();render();
           sendWhatsAppV21(client,payoffReceiptV21(client,contract,p),'Empréstimo quitado e baixado.');
         }catch(error){alert(error.message);}finally{button.disabled=false;}

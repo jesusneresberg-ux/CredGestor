@@ -55,7 +55,7 @@
     const client=state.clients.find(c=>c.id===clientId),contract=client?.contracts?.find(k=>k.id===contractId);
     const saved=contract?.payments?.find(p=>p.id===payment?.id);
     if(!saved)return route(clientId,contractId,payment?.reference);
-    const stored=JSON.parse(localStorage.getItem(DB_KEY)||'null')?.clients?.find(c=>c.id===clientId)?.contracts?.find(k=>k.id===contractId)?.payments?.find(p=>p.id===saved.id);
+    const stored=JSON.parse((typeof readWallet==='function'?readWallet():localStorage.getItem(DB_KEY))||'null')?.clients?.find(c=>c.id===clientId)?.contracts?.find(k=>k.id===contractId)?.payments?.find(p=>p.id===saved.id);
     if(!stored){alert('Este pagamento ainda não tem baixa salva. Registre o pagamento para emitir o comprovante.');return;}
     return window.prepareReceiptV25(client,window.paymentReceiptV25(client,contract,saved),'Comprovante de pagamento já registrado.');
   };
