@@ -28,13 +28,15 @@
   function refreshNextDue(){
     if(currentView!=='dashboard')return;
     const view=document.getElementById('view');
+    const portfolio=view?.querySelector(':scope > .hero, :scope > .desktop-dashboard-hero');
+    if(!portfolio)return;
     let card=document.getElementById('nextDueHighlight');
     if(!card){
       card=document.createElement('section');
       card.id='nextDueHighlight';
       card.className='card next-due-highlight';
       card.setAttribute('aria-labelledby','nextDueTitle');
-      view.prepend(card);
+      portfolio.after(card);
     }
 
     const now=new Date(), groups=new Map();
