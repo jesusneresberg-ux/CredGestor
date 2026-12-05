@@ -155,13 +155,17 @@
       };
     });
   }
+  function isOverdueCharge(row,date){
+    const due=dateISO(row.due||row.originalDue);
+    return row.status!=='not_due'&&row.status!=='capitalized'&&due&&due<date;
+  }
   function addManualLateInterest(cl,k,reference,amount,date,note=''){
     if(k.active===false||isPaidContract(k))throw Error('Este contrato está encerrado.');
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(reference))throw Error('Selecione uma referência válida.');
     if(!Number.isFinite(amount)||amount<=0||Math.abs(cents(amount)-amount*100)>1e-7)throw Error('Informe um valor positivo com até duas casas decimais.');
-    if(!day(date)||date>dateISO(new Date()))throw Error('Informe uma data válida, até hoje.');
+    if(!date||!day(date)||date>dateISO(new Date()))throw Error('Informe uma data válida, até hoje.');
     const [y,m]=reference.split('-').map(Number),row=chargeFor(cl,k,y,m-1,date);
-    if(row.status==='not_due'||row.status==='capitalized'||dateISO(row.due)>=date)throw Error('Escolha uma cobrança vencida e ainda não incorporada ao capital.');
+    if(!isOverdueCharge(row,date)||cents(row.remaining)<=0)throw Error('Escolha uma cobrança vencida, com saldo em aberto e ainda não incorporada ao capital.');
     const before=JSON.parse(JSON.stringify(k));
     try{
       const entry={id:uid('late'),reference,amount:money(cents(amount)),date,note:String(note).trim(),createdAt:new Date().toISOString()};
@@ -176,14 +180,42 @@
   window.CrediGestorOverdueV29.openManualLateFor=(clientId,contractId,ref)=>{context={clientId,contractId,ref};openManualLateInterest();};
   function openManualLateInterest(){
     const pair=getContext();if(!pair)return;const {cl,k}=pair;
+    const today=dateISO(new Date()),preferredRef=context.ref;
     openModal(`<h2>Inserir juros de atraso</h2><p class="muted">${esc(cl.name)} · ${esc(k.loanCode||k.title||'Contrato')}</p>
-      <div class="field"><label for="v29LateRef">Referência da cobrança</label><input id="v29LateRef" type="month" value="${esc(context.ref||dateISO(new Date()).slice(0,7))}" required></div>
+      <div class="field"><label for="v29LateRef">Mês de referência da cobrança</label><select id="v29LateRef" required></select></div>
       <div class="field"><label for="v29LateAmount">Juros de atraso (R$)</label><input id="v29LateAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
-      <div class="field"><label for="v29LateDate">Data do lançamento</label><input id="v29LateDate" type="date" value="${dateISO(new Date())}" required></div>
+      <div class="field"><label for="v29LateDate">Data do lançamento</label><input id="v29LateDate" type="date" value="${today}" max="${today}" required></div>
       <div class="field"><label for="v29LateReason">Motivo / observação</label><textarea id="v29LateReason"></textarea></div>
-      <p class="rule-note">O valor será acrescentado apenas à cobrança escolhida. O capital não muda. Os juros de atraso não são calculados automaticamente.</p>
-      <div class="actions"><button type="button" class="primary-btn" id="v29SaveLate">Salvar juros</button><button type="button" class="soft-btn" id="v29CancelLate">Voltar</button></div>`,()=>{
-        document.getElementById('v29CancelLate').onclick=()=>window.openPaymentsHubV21(cl.id,k.id,context.ref);
+      <p class="rule-note" id="v29LatePreview" aria-live="polite"></p>
+      <div class="actions"><button type="button" class="primary-btn" id="v29SaveLate" disabled>Salvar juros</button><button type="button" class="soft-btn" id="v29CancelLate">Voltar</button></div>`,()=>{
+        const refField=document.getElementById('v29LateRef'),dateField=document.getElementById('v29LateDate');
+        const amountField=document.getElementById('v29LateAmount'),preview=document.getElementById('v29LatePreview');
+        const saveButton=document.getElementById('v29SaveLate');
+        let rows=[];
+        const refreshPreview=()=>{
+          const row=rows.find(item=>item.ref===refField.value),amount=Number(amountField.value);
+          saveButton.disabled=!row||!amountField.validity.valid||amount<=0;
+          preview.textContent=!rows.length?'Nenhuma cobrança vencida em aberto na data informada.':
+            !row?'Escolha o mês a que estes juros se referem.':
+            `Saldo desse mês: ${brl(row.remaining)} · Após o lançamento: ${brl(money(cents(row.remaining)+(saveButton.disabled?0:cents(amount))))}`;
+        };
+        const refreshMonths=selected=>{
+          const date=dateField.value;
+          rows=date&&date<=today?monthRows(cl,k,date).filter(row=>isOverdueCharge(row,date)):[];
+          const options=rows.map(row=>{
+            const [year,month]=row.ref.split('-');
+            return `<option value="${esc(row.ref)}">${esc(month+'/'+year)} · ${brl(row.remaining)} em aberto</option>`;
+          });
+          refField.innerHTML='<option value="">Selecione o mês</option>'+options.join('');
+          refField.value=rows.some(row=>row.ref===selected)?selected:'';
+          refField.disabled=!rows.length;
+          refreshPreview();
+        };
+        dateField.onchange=()=>refreshMonths(refField.value);
+        refField.onchange=refreshPreview;
+        amountField.oninput=refreshPreview;
+        refreshMonths(preferredRef);
+        document.getElementById('v29CancelLate').onclick=()=>window.openPaymentsHubV21(cl.id,k.id,preferredRef);
         document.getElementById('v29SaveLate').onclick=e=>{
           if(e.currentTarget.disabled)return;
           try{
