@@ -54,6 +54,29 @@
   }
   assert.equal(dates({...loan,billingType:'amortization'},'2026-11-10'),null);
   assert.equal(dates({...loan,active:false},'2026-11-10'),null);
+  const fields=Object.fromEntries(['Ref','Date','Amount','Reason','Preview','SaveLate','CancelLate'].map(key=>[
+    'v29'+(key.endsWith('Late')?key:'Late'+key),{value:'',validity:{valid:true}}
+  ]));
+  fields.v29LateDate.value='2026-11-20';
+  fields.v29LateAmount.value='15';
+  context.document.getElementById=id=>fields[id];
+  context.openModal=(_,bind)=>bind();
+  context.esc=String;
+  context.firstPaymentDate=()=>new Date(2026,9,7,12);
+  context.closeModal=()=>{};
+  context.render=()=>{};
+  context.window.openPaymentsHubV21=()=>{};
+  context.window.CrediGestorOverdueV29.openManualLateFor(client.id,loan.id);
+  assert.match(fields.v29LateRef.innerHTML,/value="2026-10"/);
+  assert.doesNotMatch(fields.v29LateRef.innerHTML,/value="2026-11"/,'mês quitado não aparece');
+  assert.equal(fields.v29SaveLate.disabled,true,'é preciso escolher o mês');
+  fields.v29LateRef.value='2026-10';
+  fields.v29LateRef.onchange();
+  assert.match(fields.v29LatePreview.textContent,/115\.00/);
+  fields.v29SaveLate.onclick({currentTarget:fields.v29SaveLate});
+  assert.equal(loan.manualLateInterest.at(-1).reference,'2026-10');
+  assert.equal(quote('2026-11-20').remaining,0,'outro mês não recebe o encargo');
+
   loan.movements=[];delete loan.lastBalanceUpdate;delete loan.updatedAt;
   loan.payments=[];const snapshot=JSON.stringify(loan);context.saveState=()=>{throw Error('save failed')};
   assert.throws(()=>context.window.CrediGestorOverdueV29.addManual(client,loan,'2026-11',10,'2026-11-09'),/save failed/);
