@@ -65,6 +65,9 @@
     if(k.billingType==='fixed'&&Number(k.fixedAmount)>0)return Number(k.fixedAmount)*n;
     return principal+(principal*(Number(k.interestRate)||0)/100*n);
   }
+  function summaryInterestV7(total,principal,billingType){
+    return billingType==='amortization'?0:Math.max(0,total-principal);
+  }
   function receiptMetaV7(k){
     const installments=Math.max(1,Number(k.installments)||1);
     const total=Number(k.summaryTotal)>0?Number(k.summaryTotal):suggestedTotalV7(k,installments);
@@ -83,7 +86,7 @@
   function loanReceiptTextV7(cl,k){
     const m=receiptMetaV7(k);
     const principal=Number(k.initialPrincipal)||0;
-    const interestValue=Math.max(0,m.total-principal);
+    const interestValue=summaryInterestV7(m.total,principal,k.billingType);
     return `🏦 *Resumo do Empréstimo - ${m.code}*\n\n`+
       `👤 Cliente: ${cl.name||'Cliente'}\n`+
       `💰 Valor Emprestado: ${brl(principal)}\n`+
@@ -144,18 +147,47 @@
         <div class="field"><label>Código</label><input id="kCodeV7" class="v7-code" value="${esc(proposed)}" maxlength="24"></div>
         <div class="field"><label>Modalidade</label><input id="kModalityV7" value="${esc(k?.modality||'Padrão')}" maxlength="40"></div>
         <div class="field"><label>Parcelas</label><input id="kInstallmentsV7" type="number" min="1" max="360" value="${installments}"></div>
+        <div class="field"><label for="kInterestValueV7">Valor dos juros do resumo</label><input id="kInterestValueV7" readonly></div>
         <div class="field"><label>Valor total do resumo</label><input id="kTotalV7" type="number" step="0.01" min="0" value="${Number(total||0).toFixed(2)}"></div>
       </div>
       <div class="actions"><button type="button" class="soft-btn" id="recalcSummaryV7">Recalcular total</button>${k?'<button type="button" class="small-btn v7-receipt" id="sendReceiptModalV7">📤 Enviar agora</button>':''}</div>
       <div class="v7-help">O comprovante usa estes dados para montar automaticamente o resumo e abrir o WhatsApp do telefone cadastrado no cliente.</div>
     </div>`);
 
-    const recalc=()=>{
-      const n=Math.max(1,Number(fieldValueV7('kInstallmentsV7'))||1),principal=Number(fieldValueV7('kPrincipal'))||Number(k?.initialPrincipal)||0;
-      const temp={initialPrincipal:principal,billingType:fieldValueV7('kType',k?.billingType||'interest'),fixedAmount:Number(fieldValueV7('kFixed'))||0,interestRate:Number(fieldValueV7('kRate'))||0};
-      document.getElementById('kTotalV7').value=suggestedTotalV7(temp,n).toFixed(2);
+    const totalField=document.getElementById('kTotalV7');
+    const interestField=document.getElementById('kInterestValueV7');
+    const principal=()=>Number(fieldValueV7('kPrincipal'))||0;
+    const updateInterest=()=>{
+      const total=Number(totalField.value)||0;
+      interestField.value=brl(summaryInterestV7(total,principal(),fieldValueV7('kType')));
     };
-    document.getElementById('recalcSummaryV7').onclick=recalc;
+    const recalc=()=>{
+      const installments=Math.max(1,Number(fieldValueV7('kInstallmentsV7'))||1);
+      const draft={
+        initialPrincipal:principal(),
+        billingType:fieldValueV7('kType'),
+        fixedAmount:Number(fieldValueV7('kFixed'))||0,
+        interestRate:Number(fieldValueV7('kRate'))||0
+      };
+      totalField.value=suggestedTotalV7(draft,installments).toFixed(2);
+      updateInterest();
+    };
+    let manualTotal=!!k;
+    totalField.addEventListener('input',()=>{
+      manualTotal=true;
+      updateInterest();
+    });
+    for(const id of ['kPrincipal','kRate','kFixed','kInstallmentsV7','kType']){
+      document.getElementById(id).addEventListener(id==='kType'?'change':'input',()=>{
+        if(manualTotal)updateInterest();
+        else recalc();
+      });
+    }
+    document.getElementById('recalcSummaryV7').onclick=()=>{
+      manualTotal=false;
+      recalc();
+    };
+    updateInterest();
     if(k)document.getElementById('sendReceiptModalV7').onclick=()=>{
       const temp={...k,
         loanCode:fieldValueV7('kCodeV7',proposed).trim()||proposed,
