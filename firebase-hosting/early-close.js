@@ -100,7 +100,7 @@
     let movement=null;
     if(a.capital>0){
       const before=s.principal,after=before-a.capital;
-      movement={...paymentMeta,id:uid('mv'),type:'amortization',amount:money(a.capital),date:paidAt,note:note||'Abatimento de capital no registro de encerramento',balanceBefore:money(before),balanceAfter:money(after),method,earlyCloseGroup:group,createdAt:now};
+      movement={...paymentMeta,id:uid('mv'),type:'amortization',interestFromNextDue:true,amount:money(a.capital),date:paidAt,note:note||'Abatimento de capital no registro de encerramento',balanceBefore:money(before),balanceAfter:money(after),method,earlyCloseGroup:group,createdAt:now};
       k.movements.push(movement);k.currentPrincipal=money(after);k.lastBalanceUpdate=paidAt;
 
     }
