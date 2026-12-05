@@ -32,6 +32,14 @@
     const due=day(row.due||row.originalDue),remaining=Math.max(0,base+extra.cents-paid);
     row.baseAmount=money(base);row.lateInterest=money(extra.cents);row.lateDays=extra.days;
     row.amount=money(base+extra.cents);row.paid=money(paid);row.remaining=money(remaining);
+    const cancellation=remaining>0&&due&&(k.movements||[]).find(m=>
+      m.cancelsOverdue&&m.date>ymd(due)&&m.date<=ymd(asOf));
+    if(cancellation){
+      row.remaining=0;
+      row.status='canceled';
+      row.canceledByMovementId=cancellation.id;
+      return row;
+    }
     row.status=remaining===0?'paid':due&&ordinal(due)<ordinal(asOf)?'late':'open';
     return row;
   };
@@ -113,7 +121,7 @@
     <div class="field"><label>Observação</label><textarea id="v29Note" placeholder="Motivo ou referência da operação"></textarea></div>
     <div class="card"><div class="muted">Novo capital previsto</div><strong id="v29Balance">${brl(oldBalance)}</strong><div class="muted" id="v29Interest"></div></div>
     <div class="actions"><button type="button" class="primary-btn" id="v29Continue">Continuar</button><button type="button" class="soft-btn" id="v29Back">Voltar</button></div>
-    <div class="rule-note">Aumento libera o capital na data da operação. Os juros sobre o novo saldo começam no primeiro vencimento após a data da operação, mesmo que seja no dia seguinte. Diminuição abre a confirmação de amortização com forma de pagamento e comprovante. Nenhum valor é alterado antes da confirmação.</div>`,()=>{
+    <div class="rule-note">Aumento libera o capital na data da operação. Os juros sobre o novo saldo começam no primeiro vencimento após a data da operação, mesmo que seja no dia seguinte. Ao confirmar, o saldo das parcelas já vencidas deste contrato será anulado. Diminuição abre a confirmação de amortização com forma de pagamento e comprovante. Nenhum valor é alterado antes da confirmação.</div>`,()=>{
       const amount=document.getElementById('v29Amount'),kind=document.getElementById('v29Kind');
       const refresh=()=>{
         const a=Number(amount.value)||0,newValue=oldBalance+(kind.value==='increase'?a:-a);
@@ -138,12 +146,12 @@
           document.getElementById('v21Note').value=note;
           return;
         }
-        if(!confirm(`Liberar mais ${brl(a)} para ${cl.name}? O novo capital será ${brl(contractBalance(k)+a)}.`))return;
+        if(!confirm(`Liberar mais ${brl(a)} para ${cl.name}? O novo capital será ${brl(contractBalance(k)+a)}. O saldo das parcelas vencidas será anulado.`))return;
         const button=e.currentTarget;if(button.disabled)return;button.disabled=true;
         const previous=JSON.parse(JSON.stringify(k));
         try{
           const amountValue=Math.round(a*100)/100,before=contractBalance(k);
-          const movement={id:uid('mv'),type:'increase',interestFromNextDue:true,amount:amountValue,date,note:note||'Acréscimo de capital / novo valor liberado',
+          const movement={id:uid('mv'),type:'increase',interestFromNextDue:true,cancelsOverdue:true,amount:amountValue,date,note:note||'Acréscimo de capital / novo valor liberado',
             balanceBefore:before,balanceAfter:Math.round((before+amountValue)*100)/100,createdAt:new Date().toISOString()};
           k.movements=k.movements||[];k.movements.push(movement);
           k.lastBalanceUpdate=date;k.updatedAt=new Date().toISOString();

@@ -110,7 +110,8 @@
         const type=typeEl.value,amount=Number(amountEl.value)||0;
         if(amount<=0){alert('Informe um valor maior que zero.');return}
         if(type==='amortization'&&amount>balanceBefore){alert(`A amortização não pode ser maior que o saldo atual de ${brl(balanceBefore)}.`);return}
-        const movement={id:uid('mv'),type,interestFromNextDue:true,amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()};
+        if(!confirm('Confirmar o reajuste de capital e anular o saldo das parcelas vencidas deste contrato?'))return;
+        const movement={id:uid('mv'),type,interestFromNextDue:true,cancelsOverdue:true,amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()};
         k.movements=k.movements||[];k.movements.push(movement);
         const newBalance=contractBalance(k);
         // Campo explícito auxiliar para integrações/relatórios futuros; contractBalance continua sendo a fonte de verdade.
