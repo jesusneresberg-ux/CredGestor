@@ -58,7 +58,7 @@ const fixtures=['partial','payoff','ui'].map(id=>({id,name:'Cliente '+id,phone:'
       await page.evaluate(()=>window.CrediGestorV30.openAlterations('ui','ui-loan','2026-10'));
       await page.locator('#v30ManualLate').click();
       await page.locator('#v29LateAmount').fill('25');
-      await page.locator('#v29LateRef').fill('2026-10');
+      await page.locator('#v29LateRef').selectOption('2026-10');
       await page.locator('#v29LateReason').fill('Atraso combinado');
       await page.locator('#v29SaveLate').click();
       const x=await info('ui');assert.equal(x.balance,10000);assert.equal(x.oct.lateInterest,25);assert.equal(x.oct.remaining,1025);
