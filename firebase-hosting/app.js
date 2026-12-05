@@ -109,10 +109,9 @@ function contractBalance(c, billingDue){
   const dueISO=billingDue?ymd(billingDue):null;
   const balance=(c.movements||[]).reduce((total,movement)=>{
     const amount=Number(movement.amount)||0;
-    if(movement.type!=='increase')return total-amount;
-    // Novos acréscimos entram nos juros somente após a data da liberação.
+    // Movimentos marcados afetam os juros a partir do primeiro vencimento posterior.
     if(dueISO&&movement.interestFromNextDue&&movement.date&&movement.date>=dueISO)return total;
-    return total+amount;
+    return total+(movement.type==='increase'?amount:-amount);
   },Number(c.initialPrincipal)||0);
   return Math.max(0,balance);
 }
@@ -565,7 +564,7 @@ function openMovementModal(clientId, contractId){
         return;
       }
       const previous=JSON.stringify(k);
-      (k.movements??=[]).push({id:uid('mv'),type,interestFromNextDue:type==='increase',amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
+      (k.movements??=[]).push({id:uid('mv'),type,interestFromNextDue:true,amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
       try{saveState();}catch(error){
         Object.keys(k).forEach(key=>delete k[key]);
         Object.assign(k,JSON.parse(previous));

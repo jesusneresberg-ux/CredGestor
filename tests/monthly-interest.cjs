@@ -52,4 +52,14 @@ assert.equal(context.chargeFor(client,k,2026,1).amount,100,'mês curto respeita 
 assert.equal(context.chargeFor(client,k,2026,2).amount,150);
 k.movements.push({type:'increase',amount:100,date:'2026-04-01'});
 assert.equal(context.chargeFor(client,k,2026,1).amount,110,'acréscimos legados conservam o cálculo anterior');
+k=fresh('2026-08-15');
+client.contracts=[k];
+k.movements.push({type:'amortization',amount:400,date:'2026-11-14',interestFromNextDue:true});
+k.payments.push({reference:'2026-10',amount:25,paidAt:'2026-10-15'});
+assert.equal(context.contractBalance(k),600,'amortização reduz o capital imediatamente');
+assert.equal(context.chargeFor(client,k,2026,9).remaining,75,'amortização preserva o saldo da parcela vencida');
+assert.equal(context.chargeFor(client,k,2026,10).amount,60,'novo capital vale no vencimento do dia seguinte');
+k.movements.push({type:'amortization',amount:100,date:'2026-11-15',interestFromNextDue:true});
+assert.equal(context.chargeFor(client,k,2026,10).amount,60,'amortização no dia do vencimento vale no seguinte');
+assert.equal(context.chargeFor(client,k,2026,11).amount,50);
 console.log('PASS: mês integral, AV, baixa, amortização, datas-base, fevereiro, virada do ano e histórico.');
