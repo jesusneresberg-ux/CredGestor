@@ -27,6 +27,7 @@
       // Só move para trás: o mês atrasado mais antigo (vencido antes do pagamento e ainda sem baixa completa).
       for(let i=firstIdx;i<from;i++){
         const dueDate=i===firstIdx?first:dueDateFor(Math.floor(i/12),i%12,k.baseDueDay);
+        if((k.movements||[]).some(m=>m.cancelsOverdue&&m.date>ymd(dueDate)&&m.date<=paid))continue;
         if(ymd(dueDate)<paid&&(filled.get(i)||0)<cents(monthlyDue(k,dueDate))){
           filled.set(from,(filled.get(from)||0)-value);filled.set(i,(filled.get(i)||0)+value);
           changes.push({p,from:p.reference,to:refOf(i)});break;

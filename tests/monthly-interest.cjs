@@ -62,4 +62,27 @@ assert.equal(context.chargeFor(client,k,2026,10).amount,60,'novo capital vale no
 k.movements.push({type:'amortization',amount:100,date:'2026-11-15',interestFromNextDue:true});
 assert.equal(context.chargeFor(client,k,2026,10).amount,60,'amortização no dia do vencimento vale no seguinte');
 assert.equal(context.chargeFor(client,k,2026,11).amount,50);
+vm.runInContext(fs.readFileSync('firebase-hosting/features-v29.js','utf8'),context);
+for(const [type,newAmount] of [['increase',140],['amortization',60]]){
+ k=fresh('2026-07-15');
+ client.contracts=[k];
+ k.payments.push(
+  {reference:'2026-09',amount:100,paidAt:'2026-09-15'},
+  {reference:'2026-10',amount:25,paidAt:'2026-10-16'}
+ );
+ k.manualLateInterest=[{reference:'2026-10',amount:10,date:'2026-11-01'}];
+ k.movements.push({id:'adjustment',type,amount:400,date:'2026-11-14',interestFromNextDue:true,cancelsOverdue:true});
+ const asOf=(month,date)=>context.window.CrediGestorOverdueV29.asOf(client,k,2026,month-1,date);
+ assert.equal(asOf(8,'2026-11-14').status,'canceled','parcela vencida sem pagamento é anulada');
+ assert.equal(asOf(9,'2026-11-14').status,'paid','parcela quitada mantém o status');
+ assert.equal(asOf(10,'2026-11-13').remaining,85,'consulta anterior ao reajuste mostra a dívida da época');
+ const cleared=asOf(10,'2026-11-14');
+ assert.equal(cleared.status,'canceled');
+ assert.equal(cleared.paid,25,'o pagamento parcial continua registrado');
+ assert.equal(cleared.remaining,0,'anula principal da cobrança e encargos pendentes');
+ assert.equal(cleared.canceledByMovementId,'adjustment');
+ assert.equal(asOf(11,'2026-11-14').amount,newAmount,'reajuste vale já no dia seguinte');
+ assert.equal(asOf(11,'2026-11-14').status,'open');
+ assert.equal(k.payments.length,2,'nenhum recebimento é criado para a anulação');
+}
 console.log('PASS: mês integral, AV, baixa, amortização, datas-base, fevereiro, virada do ano e histórico.');

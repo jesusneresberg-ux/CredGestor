@@ -273,12 +273,12 @@ function chargeItemHtml(x){
         <div class="avatar">${esc(x.cl.name.slice(0,2).toUpperCase())}</div>
         <div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)}</div></div>
       </div>
-      <span class="status ${x.status}">${x.status==='paid'?'PAGO':x.status==='late'?'ATRASADO':'ABERTO'}</span>
+      <span class="status ${x.status}">${x.status==='paid'?'PAGO':x.status==='canceled'?'ANULADO':x.status==='late'?'ATRASADO':'ABERTO'}</span>
     </div>
     <div class="row space charge-value-row" style="margin-top:11px;display:flex;flex-direction:column;align-items:stretch">
       <strong class="money" style="white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0">${brl(x.remaining)}</strong>
       <div class="inline-actions" style="margin:0">
-        ${x.status!=='paid'?`<button class="small-btn pay-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Marcar pago</button>`:''}
+        ${x.remaining>0?`<button class="small-btn pay-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Marcar pago</button>`:''}
         ${state.settings.googleCalendar?`<button class="small-btn cal-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Agenda</button>`:''}
       </div>
     </div>
@@ -563,8 +563,9 @@ function openMovementModal(clientId, contractId){
         alert('O contrato foi atualizado em outro aparelho. Abra o contrato novamente.');
         return;
       }
+      if(!confirm('Confirmar o reajuste de capital e anular o saldo das parcelas vencidas deste contrato?'))return;
       const previous=JSON.stringify(k);
-      (k.movements??=[]).push({id:uid('mv'),type,interestFromNextDue:true,amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
+      (k.movements??=[]).push({id:uid('mv'),type,interestFromNextDue:true,cancelsOverdue:true,amount,date:document.getElementById('mDate').value||todayISO(),note:document.getElementById('mNote').value.trim(),createdAt:new Date().toISOString()});
       try{saveState();}catch(error){
         Object.keys(k).forEach(key=>delete k[key]);
         Object.assign(k,JSON.parse(previous));
@@ -658,7 +659,7 @@ async function toggleNotifications(){
 function runDueNotifications(){
   if(!state.settings.notifications || !('Notification'in window) || Notification.permission!=='granted')return;
   const now=new Date(); now.setHours(12,0,0,0);
-  const upcoming=allChargesAround().filter(x=>x.status!=='paid').filter(x=>{
+  const upcoming=allChargesAround().filter(x=>x.status!=='paid'&&x.status!=='canceled').filter(x=>{
     const diff=Math.round((x.due-now)/86400000); return state.settings.notifyDays.includes(diff);
   }).slice(0,5);
   upcoming.forEach(x=>new Notification(`${state.settings.appName}: cobrança ${x.cl.name}`,{body:`${brl(x.amount)} vence em ${x.due.toLocaleDateString('pt-BR')}.`}));

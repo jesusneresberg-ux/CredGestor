@@ -144,10 +144,10 @@
               <td><div class="row" style="gap:10px"><div class="avatar">${esc(x.cl.name.slice(0,2).toUpperCase())}</div><div class="title">${esc(x.cl.name)}</div></div></td>
               <td class="muted">${x.due.toLocaleDateString('pt-BR')}</td>
               <td class="muted">${esc(x.ref)}</td>
-              <td><span class="status ${x.status}">${x.status==='paid'?'PAGO':x.status==='late'?'ATRASADO':'ABERTO'}</span></td>
+              <td><span class="status ${x.status}">${x.status==='paid'?'PAGO':x.status==='canceled'?'ANULADO':x.status==='late'?'ATRASADO':'ABERTO'}</span></td>
               <td style="text-align:right"><strong class="money">${brl(x.remaining)}</strong></td>
               <td><div class="inline-actions">
-                ${x.status!=='paid'?`<button class="small-btn pay-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Pagar</button>`:''}
+                ${x.remaining>0?`<button class="small-btn pay-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Pagar</button>`:''}
                 ${state.settings.googleCalendar?`<button class="small-btn cal-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Agenda</button>`:''}
               </div></td>
             </tr>`).join('')}
