@@ -57,23 +57,47 @@ function downloadFile3(file){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function backupFile3(){
-  return new File([JSON.stringify(state,null,2)],`credigestor-backup-${todayISO()}.json`,{type:'application/json'});
+  // Keep the original JSON schema: every client, contract and nested history.
+  const snapshot=window.CrediGestorCore.validate(state);
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  return new File([JSON.stringify(snapshot,null,2)],`credigestor-backup-${stamp}.json`,{type:'application/json'});
 }
-function exportBackup3(){downloadFile3(backupFile3())}
-exportBackup=exportBackup3;
-
-async function shareBackupDrive3(){
-  const file=backupFile3();
+let backupBusy3=false;
+function checkBackupAccess3(){
+  const session=window.CREDIGESTOR_WALLET_SESSION;
+  if(session&&(document.body.dataset.v26Locked==='true'||firebase.auth().currentUser?.uid!==session.uid))throw Error('Entre novamente na sua conta para exportar.');
+}
+async function exportWallet3(share=false){
+  if(backupBusy3)return;
+  backupBusy3=true;
   try{
-    if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
-      await navigator.share({title:'Backup CrediGestor',text:'Selecione Google Drive para salvar este backup.',files:[file]});
+    checkBackupAccess3();
+    const file=backupFile3();
+    const cap=window.Capacitor;
+    const native=cap?.isNativePlatform?.()===true;
+    if(native&&cap.Plugins?.Filesystem&&cap.Plugins?.Share){
+      // Android WebView cannot reliably download blob URLs. Export via the
+      // existing Capacitor filesystem and system file-sharing plugins.
+      const fs=cap.Plugins.Filesystem;
+      const result=await fs.writeFile({path:file.name,data:await file.text(),directory:'CACHE',encoding:'utf8'});
+      checkBackupAccess3();
+      await cap.Plugins.Share.share({title:'Exportar backup da carteira',dialogTitle:'Salvar ou compartilhar backup',files:[result.uri]});
       return;
     }
+    if((share||native)&&navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+      await navigator.share({title:'Backup CrediGestor',files:[file]});
+      return;
+    }
+    if(native)throw Error('O compartilhamento de arquivos não está disponível nesta versão do APK. Abra o CrediGestor no navegador ou atualize o aplicativo.');
     downloadFile3(file);
-    window.open('https://drive.google.com/drive/my-drive','_blank');
-    alert('O backup foi baixado. No Google Drive, envie o arquivo credigestor-backup da pasta Downloads.');
-  }catch(err){if(err?.name!=='AbortError')alert('Não foi possível abrir o compartilhamento. Use “Backup no aparelho” e envie o arquivo ao Google Drive.');}
+    if(share)alert('O download foi iniciado. Envie o arquivo da pasta Downloads para o Google Drive.');
+  }catch(err){
+    if(err?.name!=='AbortError'&&!/cancel/i.test(err?.message||''))alert('Não foi possível exportar o backup. '+(err?.message||'Tente novamente.'));
+  }finally{backupBusy3=false;}
 }
+function exportBackup3(){return exportWallet3(false);}
+exportBackup=exportBackup3;
+function shareBackupDrive3(){return exportWallet3(true);}
 
 const CSV_HEADERS3=[
   'tipo_registro','id','cliente_id','cliente_nome','cpf','telefone','email','rua','numero','complemento','bairro','cidade','uf','cep','nivel','limite_credito','observacoes',
@@ -245,13 +269,13 @@ const originalRenderSettings3=renderSettings;
 renderSettings=function(){
   originalRenderSettings3();
   const exportBtn=document.getElementById('exportBtn'),importBtn=document.getElementById('importBtn');
-  if(exportBtn){exportBtn.textContent='Backup no aparelho';exportBtn.onclick=exportBackup3;}
+  if(exportBtn){exportBtn.textContent='Exportar backup da carteira';exportBtn.onclick=exportBackup3;}
   if(importBtn){importBtn.textContent='Importar JSON / CSV';importBtn.onclick=()=>document.getElementById('importInput')?.click();}
   const title=[...document.querySelectorAll('.section-title h2')].find(x=>x.textContent.trim()==='Dados e backup');
   const card=title?.closest('.section-title')?.nextElementSibling;
   if(card&&!document.getElementById('driveBackupBtn3')){
-    const note=card.querySelector('.note');if(note)note.textContent='O backup JSON guarda todos os dados do CrediGestor. O CSV completo também inclui clientes, empréstimos, movimentos, pagamentos, garantias, CRM e o controle importado do aplicativo anterior.';
-    card.insertAdjacentHTML('beforeend',`<div class="actions" style="margin-top:10px"><button id="driveBackupBtn3" class="primary-btn" type="button">Salvar no Google Drive</button><button id="exportCsvBtn3" class="soft-btn" type="button">Exportar CSV completo</button></div><div class="rule-note" style="margin-top:10px">No Android, “Salvar no Google Drive” abre o compartilhamento do sistema. Escolha <b>Drive</b> para guardar o arquivo na sua conta.</div>`);
+    const note=card.querySelector('.note');if(note)note.textContent='O backup JSON guarda a carteira completa disponível nesta conta, incluindo os históricos. No Android, escolha onde salvar ou compartilhar o arquivo. Guarde-o em local privado; ele contém dados financeiros e pessoais.';
+    card.insertAdjacentHTML('beforeend',`<div class="actions" style="margin-top:10px"><button id="driveBackupBtn3" class="primary-btn" type="button">Salvar no Google Drive</button><button id="exportCsvBtn3" class="soft-btn" type="button">Exportar CSV completo</button></div><div class="rule-note" style="margin-top:10px">Escolha <b>Drive</b> no compartilhamento para guardar o arquivo na sua conta. No navegador, se o compartilhamento não estiver disponível, o arquivo será baixado.</div>`);
     document.getElementById('driveBackupBtn3').onclick=shareBackupDrive3;document.getElementById('exportCsvBtn3').onclick=exportCSV3;
   }
 };

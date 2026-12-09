@@ -132,7 +132,7 @@
   async function launch(){
     // Start every download together, but execute in dependency order.
     // No application code runs before the authenticated wallet is selected.
-    await Promise.all(window.CREDIGESTOR_PERSONAL_SCRIPTS.map(name=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=name+'?v=82-botao-vencimentos';s.onload=resolve;s.onerror=()=>reject(Error('Não foi possível carregar a tela. Recarregue a página.'));document.body.append(s);})));
+    await Promise.all(window.CREDIGESTOR_PERSONAL_SCRIPTS.map(name=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=name+'?v=86-backup-carteira';s.onload=resolve;s.onerror=()=>reject(Error('Não foi possível carregar a tela. Recarregue a página.'));document.body.append(s);})));
     const reversed=loadedUid===OWNER?window.CrediGestorCapitalization.reverseAutomatic():null;
     if(reversed)openModal('<h2>Juros automáticos retirados</h2><p>Foram retirados '+brl(reversed.total)+' de '+reversed.contracts+' contrato(s), referentes à atualização automática anterior.</p><p>Pagamentos e movimentos manuais foram preservados. Uma cópia anterior foi guardada neste aparelho. Novos juros de atraso devem ser lançados em Pagamentos → Inserir juros de atraso.</p>');
     document.getElementById('accountQuickBtn').onclick=openAccount;
@@ -145,13 +145,13 @@
   async function openAccount(){
     if(!allowed(auth.currentUser)||!unlocked)return;
     const accountUid=auth.currentUser.uid;
-    account.innerHTML='<div class="v26-actions"><button id="personalClose">Fechar</button><button id="personalLogout">Sair da conta</button></div><h2>Minha conta</h2><p id="personalEmail"></p><p>Sua entrada permanece ativa neste aparelho por 1 hora, inclusive em segundo plano. Depois, entre novamente.</p><p>As alterações são sincronizadas entre os aparelhos em que você usa esta conta. Você também pode baixar uma cópia da carteira.</p><div class="v26-actions"><button id="personalBackup">Baixar backup atual</button><button id="personalDraft" hidden>Recuperar alterações pendentes da versão anterior</button></div><p id="personalRecoveryMessage" role="status"></p>';
+    account.innerHTML='<div class="v26-actions"><button id="personalClose">Fechar</button><button id="personalLogout">Sair da conta</button></div><h2>Minha conta</h2><p id="personalEmail"></p><p>Sua entrada permanece ativa neste aparelho por 1 hora, inclusive em segundo plano. Depois, entre novamente.</p><p>As alterações são sincronizadas entre os aparelhos em que você usa esta conta. Você também pode baixar uma cópia da carteira.</p><div class="v26-actions"><button id="personalBackup">Exportar backup da carteira</button><button id="personalShareBackup">Salvar / compartilhar backup</button><button id="personalDraft" hidden>Recuperar alterações pendentes da versão anterior</button></div><p id="personalRecoveryMessage" role="status"></p>';
     account.querySelector('#personalEmail').textContent=auth.currentUser.email;account.querySelector('#personalClose').onclick=()=>account.close();
     account.querySelector('#personalLogout').onclick=async()=>{account.close();lock('Saindo da conta…');try{access.clear();localStorage.removeItem(SESSION);await auth.signOut();}catch(e){lock(e.message,true);}};
     const security=document.createElement('section');security.innerHTML='<h3>Segurança</h3><form id="setPasswordForm"><label>Definir senha da conta<input id="newAccountPassword" type="password" autocomplete="new-password" minlength="8" required></label><button>Salvar senha</button></form><p id="securityMessage" role="status"></p>';account.append(security);
     const msg=security.querySelector('#securityMessage');
     security.querySelector('form').onsubmit=async e=>{e.preventDefault();const input=security.querySelector('input'),password=input.value;input.value='';try{const user=auth.currentUser;if(!sameUser(accountUid))throw Error('Entre novamente na sua conta.');if(user.providerData.some(p=>p.providerId==='password'))await user.updatePassword(password);else await user.linkWithCredential(firebase.auth.EmailAuthProvider.credential(user.email,password));msg.textContent='Senha salva. Use o e-mail da sua conta para entrar.';}catch(e){msg.textContent=errorText(e);}};
-    account.querySelector('#personalBackup').onclick=()=>download(JSON.stringify(state,null,2),'credigestor-backup-'+todayISO()+'.json');account.showModal();
+    account.querySelector('#personalBackup').onclick=()=>exportBackup3();account.querySelector('#personalShareBackup').onclick=()=>shareBackupDrive3();account.showModal();
     if(accountUid!==OWNER)return;
     access.renderAdmin(account);
     const raw=await oldDraft();if(!raw||!account.open)return;
