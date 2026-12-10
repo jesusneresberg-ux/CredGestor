@@ -18,6 +18,69 @@
     return k.active===false||(typeof isPaidContract==='function'&&isPaidContract(k));
   }
 
+  function openInitialPrincipalEditor(clientId,contractId,ref){
+    const pair=findPair(clientId,contractId);
+    if(!pair||isClosedContract(pair.k))return;
+    const {cl,k}=pair;
+    const previousPrincipal=Number(k.initialPrincipal)||0;
+    const before=JSON.stringify(k);
+    openModal(`<h2>Editar capital inicial</h2>
+      <div class="card"><div class="muted">${esc(cl.name)} • ${esc(k.loanCode||k.title||'Contrato')}</div>
+      <div>Capital inicial cadastrado: <strong>${brl(previousPrincipal)}</strong></div></div>
+      <div class="field"><label for="v30InitialPrincipalInput">Capital inicial correto (R$)</label>
+      <input id="v30InitialPrincipalInput" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${previousPrincipal||''}"></div>
+      <div class="rule-note">Corrige o cadastro e o saldo atual sem registrar pagamento, liberação ou amortização. As cobranças já vencidas, as de hoje e as já pagas não mudam. O novo valor vale para os próximos juros calculados sobre o saldo.</div>
+      <div id="v30InitialPrincipalError" role="alert" class="note" hidden></div>
+      <div class="actions">
+        <button type="button" class="soft-btn" id="v30InitialPrincipalBack">Voltar</button>
+        <button type="button" class="primary-btn" id="v30InitialPrincipalSave">Salvar correção</button>
+      </div>`,()=>{
+      const input=document.getElementById('v30InitialPrincipalInput');
+      const error=document.getElementById('v30InitialPrincipalError');
+      const show=message=>{error.textContent=message;error.hidden=false;};
+      document.getElementById('v30InitialPrincipalBack').onclick=()=>openNewAlterationsTab(clientId,contractId,ref);
+      document.getElementById('v30InitialPrincipalSave').onclick=()=>{
+        const principal=input.valueAsNumber;
+        if(!input.checkValidity()||!Number.isSafeInteger(Math.round(principal*100))){
+          show('Informe um valor maior que zero, com até duas casas decimais.');return;
+        }
+        if(findPair(clientId,contractId)?.k!==k||JSON.stringify(k)!==before){
+          show('O contrato foi atualizado. Volte e abra a correção novamente.');return;
+        }
+        if(principal===previousPrincipal){openNewAlterationsTab(clientId,contractId,ref);return;}
+        const newBalance=contractBalance({...k,initialPrincipal:principal});
+        if(Math.round(newBalance*100)<=0){
+          show('A correção deixaria o saldo sem capital. Confira as amortizações ou use a opção de encerramento.');return;
+        }
+        if(!confirm(`Corrigir o capital inicial de ${brl(previousPrincipal)} para ${brl(principal)}? O saldo atual ficará em ${brl(newBalance)}.`))return;
+        const date=todayISO();
+        const settledReferences=[...new Set((k.payments||[]).map(p=>{
+          const value=String(p.reference||p.ref||'');
+          const time=String(p.paidAt||p.date||'');
+          if(/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return value;
+          if(/^(0[1-9]|1[0-2])$/.test(value)&&/^\d{4}-/.test(time))return time.slice(0,5)+value;
+          return /^\d{4}-(0[1-9]|1[0-2])-/.test(time)?time.slice(0,7):'';
+        }).filter(Boolean))].filter(reference=>{
+          const [year,month]=reference.split('-').map(Number);
+          const charge=chargeFor(cl,k,year,month-1);
+          return charge.status==='paid'&&charge.paid>0;
+        });
+        const priorCorrections=k.initialPrincipalCorrections;
+        k.initialPrincipal=principal;
+        k.initialPrincipalCorrections=[...(priorCorrections||[]),{date,previousPrincipal,settledReferences}];
+        try{
+          if(saveState()===false)throw Error('Não foi possível salvar.');
+        }catch(_){
+          k.initialPrincipal=JSON.parse(before).initialPrincipal;
+          if(priorCorrections===undefined)delete k.initialPrincipalCorrections;
+          else k.initialPrincipalCorrections=priorCorrections;
+          show('Não foi possível salvar a correção. O capital anterior foi mantido.');return;
+        }
+        closeModal();render();
+      };
+    });
+  }
+
   function openNewAlterationsTab(clientId,contractId,ref){
     const pair=findPair(clientId,contractId);if(!pair)return;
     const {cl,k}=pair;
@@ -25,7 +88,10 @@
     const isAmortization=k.billingType==='amortization';
     const v29=window.CrediGestorOverdueV29||{};
 
-    let buttons='';
+    let buttons=`<button type="button" class="v21-choice" id="v30InitialCapital">
+      <span class="ico">✎</span>
+      <span><b>Editar capital inicial</b><small>Corrigir o valor cadastrado, sem lançar movimentação.</small></span>
+    </button>`;
     if(typeof window.openEarlyCloseV28==='function'){
       buttons+=`<button type="button" class="v21-choice" id="v30EarlyClose">
         <span class="ico">🔚</span>
@@ -50,13 +116,13 @@
         <span><b>Inserir juros de atraso</b><small>Informar manualmente o valor e a referência da cobrança.</small></span>
       </button>`;
     }
-    if(!buttons){alert('Nenhuma alteração disponível para este contrato.');return;}
 
     openModal(`<h2>Alterações</h2>
       <div class="card"><div class="muted">${esc(cl.name)} • ${esc(k.loanCode||k.title||'Contrato')}</div></div>
       <div class="v21-choice-grid v30-alt-grid">${buttons}</div>
       <div class="rule-note">Escolha uma operação. Nenhuma alteração é feita antes da confirmação.</div>`,()=>{
       const on=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn;};
+      on('v30InitialCapital',()=>openInitialPrincipalEditor(clientId,contractId,ref));
       on('v30EarlyClose',()=>window.openEarlyCloseV28(clientId,contractId));
       on('v30CapManual',()=>window.CrediGestorCapitalization.openManual(cl,k));
       on('v30Adjust',()=>v29.openAdjustmentFor(clientId,contractId,ref));
@@ -102,7 +168,7 @@
       const pair=findPair(ids.c,ids.k);if(!pair||isClosedContract(pair.k))return;
       const alt=document.createElement('button');
       alt.type='button';alt.className='small-btn v30-alt-btn';alt.textContent='⚙ Alterações';
-      alt.title='Encerrar, incorporar juros, ajustar valor e juros de atraso';
+      alt.title='Editar capital inicial, encerrar e outras alterações';
       alt.onclick=e=>{e.preventDefault();e.stopPropagation();openNewAlterationsTab(ids.c,ids.k,ids.ref);};
       btn.after(alt);
     });

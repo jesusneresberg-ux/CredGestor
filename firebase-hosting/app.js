@@ -107,12 +107,21 @@ function isPaidContract(c){
 function contractBalance(c, billingDue){
   if(isPaidContract(c))return 0;
   const dueISO=billingDue?ymd(billingDue):null;
+  let initial=Number(c.initialPrincipal)||0;
+  if(dueISO){
+    for(let i=(c.initialPrincipalCorrections||[]).length-1;i>=0;i--){
+      const correction=c.initialPrincipalCorrections[i];
+      if(dueISO<=correction.date||correction.settledReferences?.includes(dueISO.slice(0,7))){
+        initial=correction.previousPrincipal;
+      }
+    }
+  }
   const balance=(c.movements||[]).reduce((total,movement)=>{
     const amount=Number(movement.amount)||0;
     // Movimentos marcados afetam os juros a partir do primeiro vencimento posterior.
     if(dueISO&&movement.interestFromNextDue&&movement.date&&movement.date>=dueISO)return total;
     return total+(movement.type==='increase'?amount:-amount);
-  },Number(c.initialPrincipal)||0);
+  },initial);
   return Math.max(0,balance);
 }
 function monthlyDue(c, due){
