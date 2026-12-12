@@ -153,8 +153,35 @@ function firstPaymentDate(c){
   // Primeira cobrança: dia-base do mês seguinte ao início (último dia do mês se não existir).
   return start?dueDateFor(start.getFullYear(),start.getMonth()+1,c.baseDueDay):null;
 }
-function chargeFor(cl,c,year,monthIndex){
+function recordedReferences(k){
+  const refs=new Set();
+  for(const p of k.payments||[]){
+    const value=String(p.reference||p.ref||''),date=String(p.paidAt||p.date||'');
+    const ref=/^\d{4}-\d{2}$/.test(value)?value:
+      /^\d{2}$/.test(value)?date.slice(0,5)+value:date.slice(0,7);
+    if(/^\d{4}-(0[1-9]|1[0-2])$/.test(ref))refs.add(ref);
+  }
+  return [...refs];
+}
+function reviseContract(k,changes){
+  const fields=['baseDueDay','billingType','interestRate','fixedAmount','startDate'];
+  if(fields.some(key=>key in changes&&changes[key]!==k[key])){
+    const terms=Object.fromEntries(fields.map(key=>[key,k[key]??null]));
+    k.billingHistory=[...(k.billingHistory||[]),{date:todayISO(),terms,refs:recordedReferences(k)}];
+  }
+  Object.assign(k,changes);
+}
+function chargeFor(cl,contract,year,monthIndex){
   const ref=`${year}-${String(monthIndex+1).padStart(2,'0')}`;
+  let c=contract;
+  // Rebuild the terms in reverse order, keeping live payments and contract identity.
+  for(let i=(contract.billingHistory||[]).length-1;i>=0;i--){
+    const {date,terms,refs}=contract.billingHistory[i];
+    const override=contract.dueDateOverrides?.[ref]?.dueDate;
+    const dueFor=day=>override||ymd(dueDateFor(year,monthIndex,day));
+    if(refs.includes(ref)||dueFor(terms.baseDueDay)<=date||dueFor(c.baseDueDay)<=date)
+      c={...c,...terms};
+  }
   const payment=getPayment(c,ref);
   const firstDue=firstPaymentDate(c);
   let due=dueDateFor(year,monthIndex,c.baseDueDay);
@@ -169,7 +196,7 @@ function chargeFor(cl,c,year,monthIndex){
   const d0=new Date(due); d0.setHours(0,0,0,0);
   const paid=paymentTotalForMonth(c,ref),remaining=Math.max(0,Math.round((amount-paid)*100))/100;
   const status=beforeFirst||c.billingType==='amortization'?'not_due':remaining===0?'paid':d0<now?'late':'open';
-  return {cl,c,ref,due,payment,amount,status,firstDue,paid,remaining};
+  return {cl,c:contract,ref,due,payment,amount,status,firstDue,paid,remaining};
 }
 function allChargesAround(){
   const now=new Date(), arr=[];
@@ -543,7 +570,7 @@ function openContractModal(clientId, contractId){
       const day=Math.max(1,Math.min(31,Number(document.getElementById('kDay').value)||1));
       const onlyAmortization=document.getElementById('kType').value==='amortization';
       if(k){
-        Object.assign(k,{title:document.getElementById('kTitle').value.trim(),baseDueDay:day,billingType:document.getElementById('kType').value,interestRate:onlyAmortization?0:Number(document.getElementById('kRate').value)||0,fixedAmount:onlyAmortization?0:Number(document.getElementById('kFixed').value)||0,startDate:document.getElementById('kStart').value,active:document.getElementById('kActive').value==='1'});
+        reviseContract(k,{title:document.getElementById('kTitle').value.trim(),baseDueDay:day,billingType:document.getElementById('kType').value,interestRate:onlyAmortization?0:Number(document.getElementById('kRate').value)||0,fixedAmount:onlyAmortization?0:Number(document.getElementById('kFixed').value)||0,startDate:document.getElementById('kStart').value,active:document.getElementById('kActive').value==='1'});
       }else{
         const principal=Number(document.getElementById('kPrincipal').value)||0;
         c.contracts.push({id:uid('ct'),title:document.getElementById('kTitle').value.trim()||'Contrato',initialPrincipal:principal,baseDueDay:day,billingType:document.getElementById('kType').value,interestRate:onlyAmortization?0:Number(document.getElementById('kRate').value)||0,fixedAmount:onlyAmortization?0:Number(document.getElementById('kFixed').value)||0,startDate:document.getElementById('kStart').value,active:true,movements:[],payments:[],lateHistory:0,createdAt:new Date().toISOString()});

@@ -54,17 +54,8 @@
         }
         if(!confirm(`Corrigir o capital inicial de ${brl(previousPrincipal)} para ${brl(principal)}? O saldo atual ficará em ${brl(newBalance)}.`))return;
         const date=todayISO();
-        const settledReferences=[...new Set((k.payments||[]).map(p=>{
-          const value=String(p.reference||p.ref||'');
-          const time=String(p.paidAt||p.date||'');
-          if(/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return value;
-          if(/^(0[1-9]|1[0-2])$/.test(value)&&/^\d{4}-/.test(time))return time.slice(0,5)+value;
-          return /^\d{4}-(0[1-9]|1[0-2])-/.test(time)?time.slice(0,7):'';
-        }).filter(Boolean))].filter(reference=>{
-          const [year,month]=reference.split('-').map(Number);
-          const charge=chargeFor(cl,k,year,month-1);
-          return charge.status==='paid'&&charge.paid>0;
-        });
+        // Preserve partial payments and advances as well as settled months.
+        const settledReferences=recordedReferences(k);
         const priorCorrections=k.initialPrincipalCorrections;
         k.initialPrincipal=principal;
         k.initialPrincipalCorrections=[...(priorCorrections||[]),{date,previousPrincipal,settledReferences}];

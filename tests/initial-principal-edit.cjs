@@ -48,6 +48,20 @@ const client={id:'a',name:'Cliente de teste',phone:'',level:'Bronze',guarantees:
     assert.deepEqual(r.k.payments,beforeEdit.k.payments);
     await page.reload();await page.waitForFunction(()=>window.testBooted);
     assert.deepEqual(await read(),r);
+    const result=await page.evaluate(()=>{
+      const cl=state.clients[0],k=cl.contracts[0];
+      k.payments[1].amount=30;
+      const original=JSON.stringify(k.payments);
+      const row=(y,m)=>chargeFor(cl,k,y,m,'2026-11-25');
+      const history=()=>[row(2026,10).amount,row(2026,11).amount,row(2026,11).remaining,ymd(row(2026,11).due)];
+      const before=history();
+      window.CrediGestorCapitalization.capitalizeManual(cl,k,{date:'2026-11-25',refs:['2026-10']});
+      reviseContract(k,{interestRate:20,baseDueDay:18});
+      const next=row(2027,0).amount;
+      reviseContract(k,{billingType:'fixed',fixedAmount:250});
+      return [before,history(),next,row(2027,0).amount,original===JSON.stringify(k.payments)];
+    });
+    assert.deepEqual(result,[[100,80,50,'2026-12-10'],[100,80,50,'2026-12-10'],260,250,true]);
     assert.deepEqual(errors,[]);
     console.log('PASS: correção no menu Alterações, validação, cancelamento, histórico e persistência.');
   }finally{await browser.close();}

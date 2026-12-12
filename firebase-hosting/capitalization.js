@@ -32,7 +32,7 @@
     // Juros incorporados só aumentam as cobranças que vencem depois da incorporação
     // (e só em consultas a partir da data dela). Cobranças anteriores mantêm o capital da época.
     const row=rawCharge(cl,k,y,m,asOf),due=row.due?ymd(row.due):'';
-    const later=caps.filter(v=>String(v.date||'')>at||(due&&String(v.date||'')>=due));
+    const later=caps.filter(v=>v.protectedRefs?.includes(ref)||String(v.date||'')>at||(due&&String(v.date||'')>=due));
     if(!later.length)return row;
     const historical={...k,movements:(k.movements||[]).filter(v=>!later.includes(v))};
     return {...rawCharge(cl,historical,y,m,asOf),c:k};
@@ -81,7 +81,7 @@
       k.capitalizedCharges={...k.capitalizedCharges,...snapshots};
       k.movements=k.movements||[];
       const movement={id:batchId,batchId,type:'increase',kind:'interest_capitalization',nonCash:true,manual:true,
-        amount:money(amountCents),date,references:rows.map(q=>q.ref),balanceBefore:before,balanceAfter:money(cents(before)+amountCents),
+        amount:money(amountCents),date,protectedRefs:recordedReferences(k),references:rows.map(q=>q.ref),balanceBefore:before,balanceAfter:money(cents(before)+amountCents),
         note:String(note||'').trim()||`Juros atrasados incorporados ao capital (${rows.map(q=>q.ref).join(', ')}). Sem recebimento ou nova liberação.`,createdAt:now};
       k.movements.push(movement);
       k.currentPrincipal=contractBalance(k);k.lastBalanceUpdate=date;k.updatedAt=now;
