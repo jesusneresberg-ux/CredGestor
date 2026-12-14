@@ -345,7 +345,13 @@
         for(const key of refs){
           const [y,m]=key.split('-').map(Number);
           const x=chargeFor(cl,c,y,m-1);
-          if(x.status==='not_due'||dateKeyV21(x.due)!==day)continue;
+          if(x.status==='not_due'){
+            if(closed||c.billingType!=='amortization'||(x.firstDue&&key<ymd(x.firstDue).slice(0,7)))continue;
+            const due=c.dueDateOverrides?.[key]?.dueDate||dateKeyV21(x.due);
+            if(due===day)rows.push({...x,due:new Date(day+'T12:00:00'),status:'amortization'});
+            continue;
+          }
+          if(dateKeyV21(x.due)!==day)continue;
           if(closed&&!x.payment&&!x.paid&&!x.capitalizedAmount)continue;
           rows.push({...x,closed});
         }
@@ -355,8 +361,8 @@
   }
   function upcomingChargesV21(){const today=nowDayV21();return (window.uniqueCharges||((rows)=>rows))(activeContracts().flatMap(({cl,c})=>{const next=pendingChargesV21(cl,c).find(x=>x.status==='open'&&dateKeyV21(x.due)>dateKeyV21(today));const due=next?.due||nextDueV21(c),ref=`${due.getFullYear()}-${String(due.getMonth()+1).padStart(2,'0')}`;return [...(next?[next]:[]),...(window.renegotiatedCharges?.(cl,c)||[])]})).filter(x=>x.status==='open'&&dateKeyV21(x.due)>dateKeyV21(today)).sort((a,b)=>a.due-b.due||a.cl.name.localeCompare(b.cl.name,'pt-BR'))}
   function chargeRowV21(x){
-    const status=x.closed?'ENCERRADO':({paid:'PAGO',capitalized:'INCORPORADO',canceled:'CANCELADO'})[x.status];
-    if(status)return `<div class="list-item"><div class="row space"><div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)} • ${esc(loanCodeV21(x.c))}</div></div><span class="status paid">${status}</span></div></div>`;
+    const status=x.closed?'ENCERRADO':({amortization:'APENAS AMORTIZAÇÃO',paid:'PAGO',capitalized:'INCORPORADO',canceled:'CANCELADO'})[x.status];
+    if(status)return `<div class="list-item"><div class="row space"><div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)} • ${esc(loanCodeV21(x.c))}</div></div><span class="status ${x.status==='paid'?'paid':''}">${status}</span></div></div>`;
     return `<div class="list-item"><div class="row space"><div class="row"><div class="avatar">${esc((x.cl.name||'?').slice(0,2).toUpperCase())}</div><div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)} • ${esc(loanCodeV21(x.c))}</div></div></div><span class="status ${x.status}">${x.paid>0?'PARCIAL':x.status==='late'?'ATRASADO':'ABERTO'}</span></div><div class="row space charge-value-row" style="margin-top:10px;display:flex;flex-direction:column;align-items:stretch"><strong class="money" style="white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0">${brl(x.remaining)}</strong><div class="inline-actions" style="margin:0"><button type="button" class="small-btn v21-pay-btn" data-v21-client="${x.cl.id}" data-v21-loan="${x.c.id}" data-v21-ref="${x.ref}">💳 Pagamentos</button>${state.settings.googleCalendar?`<button class="small-btn cal-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Agenda</button>`:''}</div></div></div>`}
   function bindChargesV21(root=document){root.querySelectorAll('[data-v21-client]').forEach(b=>b.onclick=()=>openPaymentsHubV21(b.dataset.v21Client,b.dataset.v21Loan,b.dataset.v21Ref));root.querySelectorAll('.cal-btn').forEach(b=>b.onclick=()=>openCalendar(b.dataset.c,b.dataset.k,b.dataset.r));if(typeof decorateChargeButtonsV17==='function')decorateChargeButtonsV17(root)}
   function decorateChargeButtonsV21(root=document){root.querySelectorAll('.pay-btn').forEach(b=>{b.textContent='💳 Pagamentos';b.classList.add('v21-pay-btn')})}
