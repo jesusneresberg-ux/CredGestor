@@ -114,6 +114,14 @@
   const baseRenderCharges=typeof renderCharges==='function'?renderCharges:null;
   window.renderCharges=function(){
     if(!isDesktop()||!baseRenderCharges)return baseRenderCharges&&baseRenderCharges();
+    if(chargeFilter==='daily'){
+      baseRenderCharges();
+      const button=document.createElement('button');
+      button.className='soft-btn';button.textContent='Visão mensal';
+      button.onclick=()=>{chargeFilter='month';renderCharges()};
+      document.getElementById('view').prepend(button);
+      return;
+    }
     const now=new Date();
     let charges=[];
     if(chargeFilter==='late')charges=allChargesAround().filter(x=>x.status==='late');
@@ -125,6 +133,7 @@
         <div><h2>Cobranças</h2><small>${charges.length} lançamento(s)</small></div>
       </div>
       <div class="desktop-tabs">
+        <button class="tab" data-f="daily">Por dia</button>
         <button class="tab ${chargeFilter==='month'?'active':''}" data-f="month">Este mês</button>
         <button class="tab ${chargeFilter==='late'?'active':''}" data-f="late">Atrasados</button>
         <button class="tab ${chargeFilter==='next'?'active':''}" data-f="next">Próximo mês</button>
@@ -155,7 +164,7 @@
         </table>
       `:'<div class="empty card">Nenhuma cobrança nesta visão.</div>'}
     `;
-    document.querySelectorAll('.desktop-tabs .tab').forEach(t=>t.onclick=()=>{chargeFilter=t.dataset.f;renderCharges();});
+    document.querySelectorAll('.desktop-tabs .tab').forEach(t=>t.onclick=()=>{chargeFilter=t.dataset.f;if(chargeFilter==='daily')window.selectDailyCharges();renderCharges();});
     bindChargeButtons();
   };
 

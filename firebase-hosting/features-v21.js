@@ -331,17 +331,48 @@
   function historicalLateV21(){
     const out=[],today=nowDayV21();activeContracts().forEach(({cl,c})=>{const s=String(c.startDate||todayISO()).match(/^(\d{4})-(\d{2})-(\d{2})$/);let y=s?Number(s[1]):today.getFullYear(),m=s?Number(s[2])-1:today.getMonth(),guard=0;while(guard++<120&&(y<today.getFullYear()||(y===today.getFullYear()&&m<=today.getMonth()))){const x=chargeFor(cl,c,y,m);const due=new Date(x.due);due.setHours(0,0,0,0);if(due<today&&x.status==='late')out.push(x);m++;if(m>11){m=0;y++}}});const seen=new Set();return out.filter(x=>{const k=`${x.cl.id}|${x.c.id}|${x.ref}`;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.due-b.due);
   }
-  function todayChargesV21(){const today=nowDayV21();return (window.uniqueCharges||((rows)=>rows))(activeContracts().flatMap(({cl,c})=>[chargeFor(cl,c,today.getFullYear(),today.getMonth()),...(window.renegotiatedCharges?.(cl,c)||[])])).filter(x=>dateKeyV21(x.due)===dateKeyV21(today)&&x.status!=='paid').sort((a,b)=>a.cl.name.localeCompare(b.cl.name,'pt-BR'))}
+  let selectedDay='';
+  function dailyCharges(day){
+    const ref=day.slice(0,7);
+    const rows=[];
+    for(const cl of state.clients){
+      for(const c of cl.contracts||[]){
+        const closed=c.active===false||isPaidContract(c);
+        const refs=new Set([ref]);
+        for(const [key,change] of Object.entries(c.dueDateOverrides||{})){
+          if(change?.dueDate===day && /^\d{4}-(0[1-9]|1[0-2])$/.test(key))refs.add(key);
+        }
+        for(const key of refs){
+          const [y,m]=key.split('-').map(Number);
+          const x=chargeFor(cl,c,y,m-1);
+          if(x.status==='not_due'||dateKeyV21(x.due)!==day)continue;
+          if(closed&&!x.payment&&!x.paid&&!x.capitalizedAmount)continue;
+          rows.push({...x,closed});
+        }
+      }
+    }
+    return rows.sort((a,b)=>a.cl.name.localeCompare(b.cl.name,'pt-BR')||a.ref.localeCompare(b.ref));
+  }
   function upcomingChargesV21(){const today=nowDayV21();return (window.uniqueCharges||((rows)=>rows))(activeContracts().flatMap(({cl,c})=>{const next=pendingChargesV21(cl,c).find(x=>x.status==='open'&&dateKeyV21(x.due)>dateKeyV21(today));const due=next?.due||nextDueV21(c),ref=`${due.getFullYear()}-${String(due.getMonth()+1).padStart(2,'0')}`;return [...(next?[next]:[]),...(window.renegotiatedCharges?.(cl,c)||[])]})).filter(x=>x.status==='open'&&dateKeyV21(x.due)>dateKeyV21(today)).sort((a,b)=>a.due-b.due||a.cl.name.localeCompare(b.cl.name,'pt-BR'))}
-  function chargeRowV21(x){return `<div class="list-item"><div class="row space"><div class="row"><div class="avatar">${esc((x.cl.name||'?').slice(0,2).toUpperCase())}</div><div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)} • ${esc(loanCodeV21(x.c))}</div></div></div><span class="status ${x.status}">${x.status==='late'?'ATRASADO':'ABERTO'}</span></div><div class="row space charge-value-row" style="margin-top:10px;display:flex;flex-direction:column;align-items:stretch"><strong class="money" style="white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0">${brl(x.remaining)}</strong><div class="inline-actions" style="margin:0"><button type="button" class="small-btn v21-pay-btn" data-v21-client="${x.cl.id}" data-v21-loan="${x.c.id}" data-v21-ref="${x.ref}">💳 Pagamentos</button>${state.settings.googleCalendar?`<button class="small-btn cal-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Agenda</button>`:''}</div></div></div>`}
+  function chargeRowV21(x){
+    const status=x.closed?'ENCERRADO':({paid:'PAGO',capitalized:'INCORPORADO',canceled:'CANCELADO'})[x.status];
+    if(status)return `<div class="list-item"><div class="row space"><div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)} • ${esc(loanCodeV21(x.c))}</div></div><span class="status paid">${status}</span></div></div>`;
+    return `<div class="list-item"><div class="row space"><div class="row"><div class="avatar">${esc((x.cl.name||'?').slice(0,2).toUpperCase())}</div><div><div class="title">${esc(x.cl.name)}</div><div class="muted">${x.due.toLocaleDateString('pt-BR')} • ref. ${esc(x.ref)} • ${esc(loanCodeV21(x.c))}</div></div></div><span class="status ${x.status}">${x.paid>0?'PARCIAL':x.status==='late'?'ATRASADO':'ABERTO'}</span></div><div class="row space charge-value-row" style="margin-top:10px;display:flex;flex-direction:column;align-items:stretch"><strong class="money" style="white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0">${brl(x.remaining)}</strong><div class="inline-actions" style="margin:0"><button type="button" class="small-btn v21-pay-btn" data-v21-client="${x.cl.id}" data-v21-loan="${x.c.id}" data-v21-ref="${x.ref}">💳 Pagamentos</button>${state.settings.googleCalendar?`<button class="small-btn cal-btn" data-c="${x.cl.id}" data-k="${x.c.id}" data-r="${x.ref}">Agenda</button>`:''}</div></div></div>`}
   function bindChargesV21(root=document){root.querySelectorAll('[data-v21-client]').forEach(b=>b.onclick=()=>openPaymentsHubV21(b.dataset.v21Client,b.dataset.v21Loan,b.dataset.v21Ref));root.querySelectorAll('.cal-btn').forEach(b=>b.onclick=()=>openCalendar(b.dataset.c,b.dataset.k,b.dataset.r));if(typeof decorateChargeButtonsV17==='function')decorateChargeButtonsV17(root)}
   function decorateChargeButtonsV21(root=document){root.querySelectorAll('.pay-btn').forEach(b=>{b.textContent='💳 Pagamentos';b.classList.add('v21-pay-btn')})}
 
   let chargeSectionV27='today';
+  window.selectDailyCharges=()=>{chargeSectionV27="today";selectedDay=""};
   renderCharges=function(){
-    const sections={today:{label:'Cobranças de hoje',rows:todayChargesV21(),empty:'Nenhuma cobrança para hoje.'},late:{label:'Atrasados',rows:historicalLateV21(),empty:'Nenhuma cobrança atrasada.'},next:{label:'Próximas cobranças',rows:upcomingChargesV21(),empty:'Nenhuma próxima cobrança.'}};
-    const selected=sections[chargeSectionV27],view=document.getElementById('view');
+    const day=selectedDay||todayISO();
+    const sections={today:{label:selectedDay?'Cobranças do dia':'Cobranças de hoje',get rows(){return dailyCharges(day)},empty:'Nenhuma cobrança neste dia.'},late:{label:'Atrasados',get rows(){return historicalLateV21()},empty:'Nenhuma cobrança atrasada.'},next:{label:'Próximas cobranças',get rows(){return upcomingChargesV21()},empty:'Nenhuma próxima cobrança.'}};
+    const selected={...sections[chargeSectionV27]},view=document.getElementById('view');
     view.innerHTML='<div class="section-title"><h2>'+selected.label+'</h2><small>'+selected.rows.length+' cobrança(s)</small></div><div class="list" id="chargeListV27"></div><button type="button" class="soft-btn" id="moreChargesV27" hidden>Mostrar mais</button>';
+    if(chargeSectionV27==='today'){
+      view.querySelector('.section-title').insertAdjacentHTML('afterend',`<div class="row"><label>Vencimento <input type="date" id="collectionDay" value="${day}"></label><button class="soft-btn" id="collectionToday">Hoje</button></div>`);
+      view.querySelector('#collectionDay').onchange=e=>{selectedDay=e.target.value;renderCharges()};
+      view.querySelector('#collectionToday').onclick=()=>{selectedDay='';renderCharges()};
+    }
     const list=document.getElementById('chargeListV27'),more=document.getElementById('moreChargesV27');let shown=0;
     function load(){const batch=selected.rows.slice(shown);shown+=batch.length;list.insertAdjacentHTML('beforeend',batch.length?batch.map(chargeRowV21).join(''):'<div class="empty card">'+selected.empty+'</div>');more.hidden=shown>=selected.rows.length;bindChargesV21(list);}
     more.onclick=load;load();bindChargesV21(view);
@@ -350,7 +381,7 @@
   const choice=document.createElement('dialog');choice.className='charge-choice-v27';choice.setAttribute('aria-label','Escolher cobranças');
   choice.innerHTML='<h2>Cobranças</h2><button type="button" data-charge-section="today">Cobranças de hoje</button><button type="button" data-charge-section="late">Atrasados</button><button type="button" data-charge-section="next">Próximas cobranças</button><button type="button" data-charge-close>Fechar</button>';document.body.append(choice);
   chargeNav.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();choice.showModal();},true);
-  choice.querySelectorAll('[data-charge-section]').forEach(b=>b.onclick=()=>{chargeSectionV27=b.dataset.chargeSection;choice.close();currentView='charges';syncNav();render();});
+  choice.querySelectorAll('[data-charge-section]').forEach(b=>b.onclick=()=>{selectedDay='';chargeSectionV27=b.dataset.chargeSection;chargeFilter='daily';choice.close();currentView='charges';syncNav();render();});
   choice.querySelector('[data-charge-close]').onclick=()=>choice.close();
   // Reaplica a tela atual já com os recursos da v21.
   try{if(currentView==='dashboard')renderDashboard();else if(currentView==='loans')renderLoans2();else if(currentView==='charges')renderCharges()}catch(err){console.warn('CrediGestor v21: renderização inicial parcial.',err)}
