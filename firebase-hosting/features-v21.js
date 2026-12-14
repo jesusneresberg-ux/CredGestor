@@ -375,7 +375,7 @@
     const selected={...sections[chargeSectionV27]},view=document.getElementById('view');
     view.innerHTML='<div class="section-title"><h2>'+selected.label+'</h2><small>'+selected.rows.length+' cobrança(s)</small></div><div class="list" id="chargeListV27"></div><button type="button" class="soft-btn" id="moreChargesV27" hidden>Mostrar mais</button>';
     if(chargeSectionV27==='today'){
-      view.querySelector('.section-title').insertAdjacentHTML('afterend',`<div class="row"><label>Vencimento <input type="date" id="collectionDay" value="${day}"></label><button class="soft-btn" id="collectionToday">Hoje</button></div>`);
+      view.querySelector('.section-title').insertAdjacentHTML('afterend',`<div class="row"><label>Vencimento <input type="date" id="collectionDay" value="${day}"></label><button class="soft-btn" id="collectionToday" style="background:#17458a!important;color:#fff!important">Hoje</button></div>`);
       view.querySelector('#collectionDay').onchange=e=>{selectedDay=e.target.value;renderCharges()};
       view.querySelector('#collectionToday').onclick=()=>{selectedDay='';renderCharges()};
     }
