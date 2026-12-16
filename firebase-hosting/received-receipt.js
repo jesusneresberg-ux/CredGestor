@@ -30,16 +30,25 @@
     });
   }
 
-  function decorate(root,clientId){
-    root?.querySelectorAll('.loan-card,.contract-card,.list-item').forEach(card=>{
+  function decorate(root,clientId,loansOnly=false){
+    root?.querySelectorAll(loansOnly?'.loan-card':'.loan-card,.contract-card,.list-item').forEach(card=>{
       if(card.querySelector('.received-attach'))return;
       const edit=card.querySelector('.edit-loan2,.edit-contract,[data-v21-client]');if(!edit)return;
       const c=clientId||edit.dataset.client||edit.dataset.v21Client,k=edit.dataset.loan||edit.dataset.id||edit.dataset.v21Loan;
       if(!c||!k)return;
-      const contract=state.clients.find(x=>x.id===c)?.contracts.find(x=>x.id===k);if(!contract||contract.active===false)return;
-      const button=document.createElement('button');button.type='button';button.className='small-btn received-attach';button.textContent='💬 Mensagem de cobrança';button.onclick=()=>attach(c,k,edit.dataset.v21Ref);(card.querySelector('.inline-actions')||card).append(button);
+      const contract=state.clients.find(x=>x.id===c)?.contracts.find(x=>x.id===k);if(!contract||contract.active===false||isPaidContract(contract))return;
+      const button=document.createElement('button');button.type='button';button.className='small-btn received-attach';button.textContent='💬 Mensagem de cobrança';button.onclick=event=>{
+        event.stopPropagation();
+        attach(c,k,loansOnly?undefined:edit.dataset.v21Ref);
+      };(card.querySelector('.inline-actions')||card).append(button);
     });
   }
+  const loansRender=renderLoans2;
+  renderLoans2=function(){
+    const result=loansRender.apply(this,arguments);
+    decorate(document.getElementById('view'),undefined,true);
+    return result;
+  };
   const baseRender=render;render=function(){const out=baseRender();if(currentView==='charges')decorate(document.getElementById('view'));return out};
   const detail=openClientDetail;openClientDetail=function(id){const out=detail(id);const root=document.getElementById('modalContent');decorate(root,id);
     const client=state.clients.find(c=>c.id===id);
