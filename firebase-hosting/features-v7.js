@@ -172,21 +172,14 @@
       totalField.value=suggestedTotalV7(draft,installments).toFixed(2);
       updateInterest();
     };
-    let manualTotal=!!k;
-    totalField.addEventListener('input',()=>{
-      manualTotal=true;
-      updateInterest();
-    });
+    // A manual total remains valid until a calculation input changes.
+    totalField.addEventListener('input',updateInterest);
     for(const id of ['kPrincipal','kRate','kFixed','kInstallmentsV7','kType']){
-      document.getElementById(id).addEventListener(id==='kType'?'change':'input',()=>{
-        if(manualTotal)updateInterest();
-        else recalc();
-      });
+      const input=document.getElementById(id);
+      input.addEventListener('input',recalc);
+      input.addEventListener('change',recalc);
     }
-    document.getElementById('recalcSummaryV7').onclick=()=>{
-      manualTotal=false;
-      recalc();
-    };
+    document.getElementById('recalcSummaryV7').onclick=recalc;
     updateInterest();
     if(k)document.getElementById('sendReceiptModalV7').onclick=()=>{
       const temp={...k,

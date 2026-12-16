@@ -36,6 +36,18 @@
         <button type="button" class="primary-btn" id="v30InitialPrincipalSave">Salvar correção</button>
       </div>`,()=>{
       const input=document.getElementById('v30InitialPrincipalInput');
+      const preview=document.createElement('div');
+      preview.className='note';
+      preview.setAttribute('role','status');
+      input.closest('.field').after(preview);
+      const refresh=()=>{
+        const draft={...k,initialPrincipal:input.valueAsNumber};
+        preview.textContent=input.validity.valid
+          ? 'Novo saldo: '+brl(contractBalance(draft))+' • Cobrança mensal: '+brl(monthlyDue(draft))
+          : 'Informe um capital válido.';
+      };
+      input.addEventListener('input',refresh);
+      refresh();
       const error=document.getElementById('v30InitialPrincipalError');
       const show=message=>{error.textContent=message;error.hidden=false;};
       document.getElementById('v30InitialPrincipalBack').onclick=()=>openNewAlterationsTab(clientId,contractId,ref);
@@ -57,11 +69,18 @@
         // Preserve partial payments and advances as well as settled months.
         const settledReferences=recordedReferences(k);
         const priorCorrections=k.initialPrincipalCorrections;
+        const previousTotal=k.summaryTotal;
         k.initialPrincipal=principal;
+        if(k.billingType!=='fixed'){
+          const rate=k.billingType==='amortization'?0:Number(k.interestRate)||0;
+          k.summaryTotal=Number((principal+principal*rate/100*Math.max(1,Number(k.installments)||1)).toFixed(2));
+        }
         k.initialPrincipalCorrections=[...(priorCorrections||[]),{date,previousPrincipal,settledReferences}];
         try{
           if(saveState()===false)throw Error('Não foi possível salvar.');
         }catch(_){
+          if(previousTotal===undefined)delete k.summaryTotal;
+          else k.summaryTotal=previousTotal;
           k.initialPrincipal=JSON.parse(before).initialPrincipal;
           if(priorCorrections===undefined)delete k.initialPrincipalCorrections;
           else k.initialPrincipalCorrections=priorCorrections;

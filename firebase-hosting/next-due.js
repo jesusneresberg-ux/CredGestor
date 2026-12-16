@@ -86,10 +86,38 @@
     refreshNextDue();
   };
 
+  // Batch the multiple saves made by a single edit before the next paint.
+  let pending=false, refreshing=false;
+  const previousRender=render;
+  render=function(){
+    pending=false;
+    refreshing=true;
+    try{return previousRender.apply(this,arguments);}
+    finally{refreshing=false;}
+  };
+  function refreshAfterSave(){
+    if(pending||refreshing)return;
+    pending=true;
+    queueMicrotask(()=>{
+      if(!pending)return;
+      pending=false;
+      const focused=document.activeElement;
+      const inView=document.getElementById('view')?.contains(focused);
+      const id=inView && focused.id;
+      const selection=id && typeof focused.selectionStart==='number'
+        ? [focused.selectionStart,focused.selectionEnd] : null;
+      render();
+      const replacement=id && document.getElementById(id);
+      if(replacement && !focused.isConnected){
+        replacement.focus({preventScroll:true});
+        if(selection)replacement.setSelectionRange(...selection);
+      }
+    });
+  }
   const saveStateBeforeHighlight=saveState;
   saveState=function(){
     const result=saveStateBeforeHighlight.apply(this,arguments);
-    if(result!==false)Promise.resolve().then(refreshNextDue).catch(error=>console.warn('Próximos vencimentos',error));
+    if(result!==false)refreshAfterSave();
     return result;
   };
 
